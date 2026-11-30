@@ -490,7 +490,6 @@
         <button class="mi" data-action="export" data-icon="download" role="menuitem">Export backup (JSON)</button>
         <button class="mi" data-action="import" data-icon="upload" role="menuitem">Import backup</button>
         <button class="mi" data-action="demo" data-icon="sparkles" role="menuitem">Load demo data</button>
-        <button class="mi" data-action="restore-snapshot" data-icon="reset" role="menuitem" id="restoreItem" hidden>Restore weekly snapshot</button>
         <hr>
         <button class="mi danger" data-action="delete-month" data-icon="trash" role="menuitem" id="deleteMonthItem">Delete this month</button>
         <button class="mi danger" data-action="reset" data-icon="reset" role="menuitem">Reset everything</button>
@@ -987,9 +986,6 @@ function render() {
   $('#themeToggle').innerHTML = state.settings.theme === 'dark' ? I.sun : I.moon;
   $('#currencySelect').value = state.settings.currency;
   $('#dailyToggle').checked = state.settings.daily;
-  const snap = readSnapshot();
-  $('#restoreItem').hidden = !snap;
-  if (snap) $('#restoreItem').lastChild.textContent = `Restore snapshot · ${snapLabel(snap)}`;
   renderNav(has);
   if (!has) return;
   renderMonthNav(keys);
@@ -2007,7 +2003,7 @@ function loadDemo() {
 }
 
 /* ---------- Import / export ---------- */
-function exportData() {
+function exportData(auto) {
   const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
@@ -2017,7 +2013,8 @@ function exportData() {
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-  toast('Backup downloaded');
+  try { localStorage.setItem(BACKUP_KEY, String(Date.now())); } catch (e) { /* ignore */ }
+  toast(auto ? 'Weekly backup saved · fintrack-backup.json' : 'Backup downloaded');
 }
 
 function importData(file) {
@@ -2044,36 +2041,17 @@ function resetAll() {
   });
 }
 
-/* ---------- Weekly snapshot & automatic months ---------- */
-// A copy of all data kept inside the app (once a week), so a mistake can be undone from the ⋮ menu.
-// It lives in the same browser storage, so it is not a replacement for exporting a backup file.
-const SNAP_KEY = 'financeDashboard.snapshot';
-const SNAP_DAYS = 7;
-function readSnapshot() {
-  try { const s = JSON.parse(localStorage.getItem(SNAP_KEY) || 'null'); return s && s.at && s.data ? s : null; } catch (e) { return null; }
-}
-function takeSnapshot() {
+/* ---------- Weekly backup & automatic months ---------- */
+// Every 7 days FinTrack exports the backup file by itself when opened (the same as ⋮ → Export backup).
+// The time of the last export is kept outside the data, so it isn't part of the backup file.
+const BACKUP_KEY = 'financeDashboard.lastBackup';
+const BACKUP_DAYS = 7;
+function autoBackup() {
   if (!monthKeys().length) return;
-  const s = readSnapshot();
-  if (s && Date.now() - new Date(s.at).getTime() < SNAP_DAYS * 864e5) return;
-  try { localStorage.setItem(SNAP_KEY, JSON.stringify({ at: new Date().toISOString(), data: state })); } catch (e) { /* storage full: skip */ }
-}
-const snapLabel = (s) => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' }).format(new Date(s.at));
-function restoreSnapshot() {
-  const s = readSnapshot();
-  if (!s) return;
-  confirmDialog({
-    title: 'Restore weekly snapshot?',
-    message: `Your data goes back to how it was on <b>${esc(snapLabel(s))}</b>. Anything changed since then is replaced.`,
-    confirmLabel: 'Restore', danger: false,
-    onConfirm() {
-      let data;
-      try { data = normalize(s.data); } catch (e) { toast('The snapshot could not be read.', 'error'); return; }
-      const before = state;
-      state = data; ui.month = null; fmtCache = {}; applyTheme(); persist();
-      toast(`Restored snapshot from ${snapLabel(s)}`, '', { label: 'Undo', fn: () => { state = before; ui.month = null; fmtCache = {}; applyTheme(); persist(); } });
-    }
-  });
+  let last = 0;
+  try { last = Number(localStorage.getItem(BACKUP_KEY)) || 0; } catch (e) { return; }
+  if (Date.now() - last < BACKUP_DAYS * 864e5) return;
+  exportData(true);
 }
 // Opening FinTrack in a new month creates it (and any months missed in between) by copying the
 // latest month, the same as + Month with copy. Returns true when months were added.
@@ -2152,10 +2130,9 @@ document.addEventListener('click', (e) => {
       break;
     case 'edit-name': editName(false); break;
     case 'demo': loadDemo(); break;
-    case 'export': exportData(); break;
+    case 'export': exportData(false); break;
     case 'import': $('#importFile').click(); break;
     case 'reset': resetAll(); break;
-    case 'restore-snapshot': restoreSnapshot(); break;
     case 'daily-date': setDailyDate(b.dataset.date); break;
     case 'go': go(b.dataset.page); break;
     case 'sort-menu': openSortMenu(b); break;
@@ -2404,11 +2381,15 @@ $('#nojs').remove();
 $$('[data-icon]').forEach((el) => el.insertAdjacentHTML('afterbegin', I[el.dataset.icon]));
 $('#currencySelect').innerHTML = CURRENCIES.map(([c, , n]) => `<option value="${c}">${c} · ${n}</option>`).join('');
 applyTheme();
-takeSnapshot();
 autoFillMonths();
 render();
-// If the app stays open across a month change, start the new month when it comes back to the front.
-document.addEventListener('visibilitychange', () => { if (!document.hidden && autoFillMonths()) render(); });
+setTimeout(autoBackup, 1500);
+// When the app comes back to the front: start a new month if the month changed, and run the weekly backup if due.
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) return;
+  if (autoFillMonths()) render();
+  setTimeout(autoBackup, 800);
+});
 
 // Offline + "Add to Home Screen" support (needs http/https hosting; ignored for local files).
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
