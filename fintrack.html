@@ -368,6 +368,9 @@
   .badge.acc { background: var(--accent-soft); color: var(--accent); }
   .row-kicker { font-size: 10.5px; font-weight: 650; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); margin-bottom: 1px; }
   mark { background: var(--mark-bg); color: var(--mark-fg); border-radius: 3px; padding: 0 1px; }
+  .search-row { display: flex; align-items: center; gap: 8px; margin: 2px 0 10px; }
+  .search-row .search-box { flex: 1; min-width: 0; margin: 0; }
+  .search-row .sort-btn { width: 40px; height: 40px; }
   .search-box { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 4px 0 13px; margin: 2px 0 10px; border: 1px solid var(--border-strong); border-radius: 999px; color: var(--muted); background: var(--surface); transition: border-color .15s, box-shadow .15s; }
   .search-box:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
   .search-box svg.i { width: 16px; height: 16px; }
@@ -1315,10 +1318,13 @@ function hl(s, q) {
   const i = q ? s.toLowerCase().indexOf(q.toLowerCase()) : -1;
   return i < 0 ? esc(s) : `${esc(s.slice(0, i))}<mark>${esc(s.slice(i, i + q.length))}</mark>${esc(s.slice(i + q.length))}`;
 }
-const searchBox = (target, q, placeholder) => `
+// Search field, optionally with the ⇅ sort button beside it (Monthly and Daily).
+const searchBox = (target, q, placeholder, sortKey = '') => `
+  <div class="search-row">
   <div class="search-box${q ? ' on' : ''}">${I.search}
     <input type="text" id="${target}Search" value="${esc(q || '')}" placeholder="${placeholder}" autocomplete="off" enterkeyhint="search" aria-label="${placeholder}">
     <button type="button" class="icon-btn sm search-clear" data-action="clear-search" data-target="${target}" aria-label="Clear search">${I.x}</button>
+  </div>${sortKey ? sortButton(sortKey) : ''}
   </div>`;
 
 // Monthly expense list items, grouped by type: [key, label, items].
@@ -1447,9 +1453,9 @@ const PANELS = {
     </div>`;
 
     const extra = `<button class="btn btn-ghost" data-action="manage-categories">${I.plus}Categories</button>`;
-    const head = panelHead('Monthly expenses', '', 'expenses', 'Add expense', extra, expenseGroups().some((g) => g[2].length > 1) ? 'expenses' : '');
+    const head = panelHead('Monthly expenses', '', 'expenses', 'Add expense', extra);
     const hasItems = expenseGroups().some((g) => g[2].length);
-    const expenses = `<div class="section">${hasItems ? searchBox('exp', ui.expQ, 'Search expenses') : ''}<div id="expList">${expenseListHtml()}</div></div>`;
+    const expenses = `<div class="section">${hasItems ? searchBox('exp', ui.expQ, 'Search expenses', expenseGroups().some((g) => g[2].length > 1) ? 'expenses' : '') : ''}<div id="expList">${expenseListHtml()}</div></div>`;
 
     const debts = sortList('debts', m.debts, DEBT_GET);
     const debtSub = `${esc(money(t.debt - t.instOwed))} outstanding · ${esc(money(t.payments))}/mo` +
@@ -1490,8 +1496,8 @@ const PANELS = {
         <button type="submit" class="btn btn-primary">${I.plus}Add</button>
       </form>
       <p class="quick-note" id="dailyNote">${dailyNote(sel)}</p>`;
-    const search = entries.length ? searchBox('daily', ui.dailyQ, 'Search daily expenses') : '';
-    return panelHead('Daily expenses', '', '', '', '', entries.length > 1 ? 'daily' : '') + box + quick + search + `<div id="dailyList">${dailyListHtml()}</div>`;
+    const search = entries.length ? searchBox('daily', ui.dailyQ, 'Search daily expenses', entries.length > 1 ? 'daily' : '') : '';
+    return panelHead('Daily expenses', '') + box + quick + search + `<div id="dailyList">${dailyListHtml()}</div>`;
   },
   wishlist() {
     const y = wishYear();
