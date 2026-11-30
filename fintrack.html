@@ -440,6 +440,7 @@
   .toasts { position: fixed; bottom: calc(20px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); display: grid; gap: 8px; z-index: 60; justify-items: center; }
   .toast { background: var(--text); color: var(--bg); padding: 10px 16px; border-radius: 999px; font-size: 13px; font-weight: 520; box-shadow: var(--shadow-lg); animation: pop .2s ease-out; }
   .toast.error { background: var(--neg); color: #fff; }
+  .toast-act { margin-left: 10px; border: 0; padding: 3px 11px; border-radius: 999px; background: color-mix(in srgb, var(--bg) 18%, transparent); color: inherit; font: inherit; font-weight: 650; cursor: pointer; }
   .foot { color: var(--muted); font-size: 12px; text-align: center; padding: 36px 20px calc(44px + env(safe-area-inset-bottom)); }
   .nojs { max-width: 440px; margin: 72px auto; padding: 24px; text-align: center; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
   .nojs h2 { font-size: 18px; margin-bottom: 8px; }
@@ -489,6 +490,7 @@
         <button class="mi" data-action="export" data-icon="download" role="menuitem">Export backup (JSON)</button>
         <button class="mi" data-action="import" data-icon="upload" role="menuitem">Import backup</button>
         <button class="mi" data-action="demo" data-icon="sparkles" role="menuitem">Load demo data</button>
+        <button class="mi" data-action="restore-snapshot" data-icon="reset" role="menuitem" id="restoreItem" hidden>Restore weekly snapshot</button>
         <hr>
         <button class="mi danger" data-action="delete-month" data-icon="trash" role="menuitem" id="deleteMonthItem">Delete this month</button>
         <button class="mi danger" data-action="reset" data-icon="reset" role="menuitem">Reset everything</button>
@@ -985,6 +987,9 @@ function render() {
   $('#themeToggle').innerHTML = state.settings.theme === 'dark' ? I.sun : I.moon;
   $('#currencySelect').value = state.settings.currency;
   $('#dailyToggle').checked = state.settings.daily;
+  const snap = readSnapshot();
+  $('#restoreItem').hidden = !snap;
+  if (snap) $('#restoreItem').lastChild.textContent = `Restore snapshot · ${snapLabel(snap)}`;
   renderNav(has);
   if (!has) return;
   renderMonthNav(keys);
@@ -1026,8 +1031,12 @@ function insights(keys) {
   if (!m.assets.length && !m.expenses.length && !m.income && !m.debts.length && !dailyIn(ui.month).length) {
     return ['Add your income, assets and expenses to see your summary here.'];
   }
-  activeInstallments(ui.month).filter(({ p: plan, s }) => s.n === plan.months)
-    .forEach(({ p: plan }) => out.push(`Last payment for ${plan.name} ${when} 🎉`));
+  // Installments on their final payment: tell how much less there is to pay next month.
+  const ending = activeInstallments(ui.month).filter(({ p: plan, s }) => s.n === plan.months);
+  if (ending.length) {
+    const drop = ending.reduce((n, { p: plan }) => n + plan.monthly, 0);
+    out.push(`${ending.length === 1 ? `Last payment for ${ending[0].p.name}` : `${ending.length} installments end`} ${when} · ${money(drop, true)} less to pay next month 🎉`);
+  }
   if (p && !state.settings.masked.includes('net')) {
     const d = t.netWorth - p.netWorth;
     const since = monthLabel(keys[i - 1], { month: 'short' });
@@ -1068,6 +1077,16 @@ function breakdownData() {
   if (t.payments > 0) add('Debt repayments', t.payments);
   const items = (o) => Object.entries(o).map(([label, value]) => ({ label, value })).filter((x) => x.value > 0);
   return { assets: items(assets), spend: items(spend) };
+}
+
+// Estimated month a loan is paid off: balance ÷ monthly repayment (interest is ignored, hence "≈").
+const payoffMonth = (d) => shiftMonth(ui.month, Math.max(0, Math.ceil(d.balance / d.monthlyPayment) - 1));
+// Month when every loan and installment is paid, or null when a loan has no repayment to estimate from.
+function debtFreeMonth() {
+  const loans = cur().debts.filter((d) => d.balance > 0);
+  if (loans.some((d) => !(d.monthlyPayment > 0))) return null;
+  const ends = loans.map(payoffMonth).concat(activeInstallments(ui.month).map(({ s }) => s.end));
+  return ends.length ? ends.sort().pop() : null;
 }
 
 // The three summary cards. Each has a footer toggle that expands its chart inside the card
@@ -1160,8 +1179,11 @@ function renderCards(keys) {
   const prevDebts = p ? state.months[keys[i - 1]].debts : [];
   const stale = cur().debts.some((d) => d.monthlyPayment > 0 && d.balance > 0 && prevDebts.some((x) => x.id === d.id && x.balance === d.balance));
   const staleLine = stale ? `<span class="warn-line">⚠ Loan balances same as ${prevName} · <button class="link" data-action="update-loans">Update</button></span>` : '';
+  const free = debtFreeMonth();
+  const loansLeft = cur().debts.filter((d) => d.balance > 0 && d.monthlyPayment > 0).sort((a, b) => payoffMonth(a).localeCompare(payoffMonth(b)));
+  const freeLine = free ? `<span>Debt-free ≈ <b>${esc(monthLabel(free))}</b>${loansLeft.length > 1 ? ` <span class="muted">· ${esc(loansLeft[0].name)} ≈ ${esc(monthLabel(payoffMonth(loansLeft[0])))}</span>` : ''}</span>` : '';
   const debt = card('debt', '', 'Debt', '--c3', D(t.debt),
-    `<span>${parts.join(' · ')}</span>${debtLine}${staleLine}`,
+    `<span>${parts.join(' · ')}</span>${debtLine}${freeLine}${staleLine}`,
     debtFoot, '<div id="expenseDonut"></div>', money(t.debt));
 
   const html = { net, port: portfolio, debt };
@@ -1441,6 +1463,10 @@ const PANELS = {
       ? `Carried over set manually · <button class="link" data-action="edit-carry">Edit</button>`
       : prevKey ? `Carried over = ${esc(monthLabel(prevKey, { month: 'short' }))}'s leftover · <button class="link" data-action="edit-carry">Edit</button>`
       : `Nothing carried over yet · <button class="link" data-action="edit-carry">Set a starting buffer</button>`;
+    const ending = activeInstallments(ui.month).filter(({ p, s }) => s.n === p.months);
+    const nextNote = ending.length
+      ? `<br><span class="pos-accent">Next month: ${esc(money(ending.reduce((n, { p }) => n + p.monthly, 0)))} less</span> · final payment${ending.length === 1 ? '' : 's'} for ${ending.map(({ p }) => esc(p.name)).join(', ')}`
+      : '';
     const usage = t.available > 0 ? `Spent ${Math.round(r * 100)}% of ${esc(money(t.available))} available` : 'Set your income to see your leftover';
     const box = `<div class="summary-box summary-4">
       <div><div class="lbl">Income</div><strong>${esc(money(t.income))}</strong></div>
@@ -1449,7 +1475,7 @@ const PANELS = {
       <div><div class="lbl">Leftover</div><strong class="${t.left < 0 ? 'neg' : 'pos'}">${esc(money(t.left))}</strong></div>
       <button class="btn btn-ghost" data-action="edit-income">${I.edit}Income</button>
       ${t.available > 0 ? bar(r, r > 1 ? 'over' : r > 0.85 ? 'warn' : 'ok') : ''}
-      <div class="note">${usage} · ${carryNote}<br>Spent = ${parts.join(' + ')}</div>
+      <div class="note">${usage} · ${carryNote}<br>Spent = ${parts.join(' + ')}${nextNote}</div>
     </div>`;
 
     const extra = `<button class="btn btn-ghost" data-action="manage-categories">${I.plus}Categories</button>`;
@@ -1462,7 +1488,7 @@ const PANELS = {
       (t.instOwed > 0 ? ` · plus ${esc(money(t.instOwed))} left on installments` : '');
     const debtHtml = `<div class="section" id="debtsSection">${panelHead('Debts', debtSub, 'debts', 'Add debt', '', debts.length > 1 ? 'debts' : '')}
       ${debts.length ? `<ul class="list" data-sort="debts">${debts.map((d) => row('debts', d.id, d.name,
-        `<span class="badge">${esc(d.type)}</span>${d.monthlyPayment > 0 ? `<span>${esc(money(d.monthlyPayment))}/mo${d.balance > 0 ? ` · ~${Math.ceil(d.balance / d.monthlyPayment)} months left` : ''}</span>` : ''}`,
+        `<span class="badge">${esc(d.type)}</span>${d.monthlyPayment > 0 ? `<span>${esc(money(d.monthlyPayment))}/mo${d.balance > 0 ? ` · paid off ≈ ${esc(monthLabel(payoffMonth(d)))}` : ''}</span>` : ''}`,
         esc(money(d.balance)))).join('')}</ul>` : emptyList('No debts. Nice! Add loans or credit card balances here. Monthly repayments count as spending.')}</div>`;
     return head + box + expenses + debtHtml;
   },
@@ -1639,12 +1665,18 @@ function confirmDialog({ title, message, confirmLabel = 'Delete', danger = true,
   if (onCancel) $('#cancelBtn').addEventListener('click', () => { closeModal(); onCancel(); });
 }
 
-function toast(msg, kind = '') {
+function toast(msg, kind = '', action) {
   const el = document.createElement('div');
   el.className = `toast ${kind}`;
   el.textContent = msg;
+  if (action) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'toast-act'; b.textContent = action.label;
+    b.addEventListener('click', () => { el.remove(); action.fn(); });
+    el.appendChild(b);
+  }
   $('#toasts').appendChild(el);
-  setTimeout(() => el.remove(), 2800);
+  setTimeout(() => el.remove(), action ? 7000 : 2800);
 }
 
 function persist() { save(); render(); }
@@ -1979,7 +2011,8 @@ function exportData() {
   const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = `fintrack-backup-${new Date().toISOString().slice(0, 10)}.json`;
+  // Same name every time, so saving to the same folder replaces the previous backup.
+  a.download = 'fintrack-backup.json';
   document.body.appendChild(a);
   a.click();
   a.remove();
@@ -2009,6 +2042,60 @@ function resetAll() {
     confirmLabel: 'Erase all data',
     onConfirm() { const theme = state.settings.theme; state = defaultState(); state.settings.theme = theme; ui.month = null; persist(); toast('All data erased'); }
   });
+}
+
+/* ---------- Weekly snapshot & automatic months ---------- */
+// A copy of all data kept inside the app (once a week), so a mistake can be undone from the ⋮ menu.
+// It lives in the same browser storage, so it is not a replacement for exporting a backup file.
+const SNAP_KEY = 'financeDashboard.snapshot';
+const SNAP_DAYS = 7;
+function readSnapshot() {
+  try { const s = JSON.parse(localStorage.getItem(SNAP_KEY) || 'null'); return s && s.at && s.data ? s : null; } catch (e) { return null; }
+}
+function takeSnapshot() {
+  if (!monthKeys().length) return;
+  const s = readSnapshot();
+  if (s && Date.now() - new Date(s.at).getTime() < SNAP_DAYS * 864e5) return;
+  try { localStorage.setItem(SNAP_KEY, JSON.stringify({ at: new Date().toISOString(), data: state })); } catch (e) { /* storage full: skip */ }
+}
+const snapLabel = (s) => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' }).format(new Date(s.at));
+function restoreSnapshot() {
+  const s = readSnapshot();
+  if (!s) return;
+  confirmDialog({
+    title: 'Restore weekly snapshot?',
+    message: `Your data goes back to how it was on <b>${esc(snapLabel(s))}</b>. Anything changed since then is replaced.`,
+    confirmLabel: 'Restore', danger: false,
+    onConfirm() {
+      let data;
+      try { data = normalize(s.data); } catch (e) { toast('The snapshot could not be read.', 'error'); return; }
+      const before = state;
+      state = data; ui.month = null; fmtCache = {}; applyTheme(); persist();
+      toast(`Restored snapshot from ${snapLabel(s)}`, '', { label: 'Undo', fn: () => { state = before; ui.month = null; fmtCache = {}; applyTheme(); persist(); } });
+    }
+  });
+}
+// Opening FinTrack in a new month creates it (and any months missed in between) by copying the
+// latest month, the same as + Month with copy. Returns true when months were added.
+function autoFillMonths() {
+  const keys = monthKeys(), now = currentKey();
+  if (!keys.length) return false;
+  const last = keys[keys.length - 1];
+  if (last >= now) return false;
+  const created = [];
+  let src = last, k = shiftMonth(last, 1);
+  while (k <= now && created.length < 24) {
+    state.months[k] = copyMonth(state.months[src], src, k);
+    created.push(k); src = k; k = shiftMonth(k, 1);
+  }
+  ui.month = now;
+  save();
+  const name = monthLabel(now, { month: 'long', year: 'numeric' });
+  const msg = created.length > 1
+    ? `Added ${created.length} months up to ${name}, copied from ${monthLabel(last, { month: 'short' })}`
+    : `Started ${name} from ${monthLabel(last, { month: 'long' })}`;
+  setTimeout(() => toast(msg, '', { label: 'Undo', fn: () => { created.forEach((m) => delete state.months[m]); ui.month = null; persist(); toast('New month removed'); } }), 300);
+  return true;
 }
 
 function applyTheme() {
@@ -2068,6 +2155,7 @@ document.addEventListener('click', (e) => {
     case 'export': exportData(); break;
     case 'import': $('#importFile').click(); break;
     case 'reset': resetAll(); break;
+    case 'restore-snapshot': restoreSnapshot(); break;
     case 'daily-date': setDailyDate(b.dataset.date); break;
     case 'go': go(b.dataset.page); break;
     case 'sort-menu': openSortMenu(b); break;
@@ -2316,7 +2404,11 @@ $('#nojs').remove();
 $$('[data-icon]').forEach((el) => el.insertAdjacentHTML('afterbegin', I[el.dataset.icon]));
 $('#currencySelect').innerHTML = CURRENCIES.map(([c, , n]) => `<option value="${c}">${c} · ${n}</option>`).join('');
 applyTheme();
+takeSnapshot();
+autoFillMonths();
 render();
+// If the app stays open across a month change, start the new month when it comes back to the front.
+document.addEventListener('visibilitychange', () => { if (!document.hidden && autoFillMonths()) render(); });
 
 // Offline + "Add to Home Screen" support (needs http/https hosting; ignored for local files).
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
