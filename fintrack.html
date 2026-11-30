@@ -389,6 +389,9 @@
   .h-detail .row { padding: 8px 4px; }
   .h-spark { display: block; width: 100%; height: auto; max-height: 110px; margin: 2px 0 6px; }
   .h-range { font-size: 12.5px; margin: 6px 4px; }
+  .h-dhead { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 4px 4px 6px; }
+  .h-dhead .h-range { margin: 0; }
+  .h-dhead .btn { height: 32px; padding: 0 12px; font-size: 13px; margin-left: auto; }
   .icon-pick { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
   .icon-pick label { position: relative; cursor: pointer; }
   .icon-pick input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
@@ -1668,8 +1671,7 @@ function checksHtml() {
   const sub = H.items.length ? `${H.items.length} item${H.items.length === 1 ? '' : 's'}${all.length ? ` · last reading ${esc(fmtDay(all[all.length - 1], { day: 'numeric', month: 'short', year: 'numeric' }))}` : ''}` : 'Add a category, then the items you want to track';
   const head = `<div class="panel-head"><div><h3>Health checks</h3><p>${sub}</p></div><div class="chips">
     <button class="btn btn-ghost" data-action="add" data-list="hcats">${I.plus}Category</button>
-    <button class="btn btn-ghost" data-action="add" data-list="hitems">${I.plus}Item</button>
-    <button class="btn btn-primary" data-action="h-reading">${I.plus}Reading</button></div></div>`;
+    <button class="btn btn-primary" data-action="add" data-list="hitems">${I.plus}Item</button></div></div>`;
   if (!H.cats.length && !H.items.length) return head + emptyList('Start with a category such as <b>Heart</b> or <b>Blood</b>, pick an icon, then add items like LDL cholesterol or fasting glucose with your own target range.');
   const groups = H.cats.map((c) => [c, H.items.filter((i) => i.catId === c.id)]);
   const other = H.items.filter((i) => !H.cats.some((c) => c.id === i.catId));
@@ -1680,17 +1682,17 @@ function checksHtml() {
     const subBits = [];
     if (st) subBits.push(`<span class="h-st ${st[0]}">${st[1]}</span>`);
     if (last) subBits.push(`<span>${esc(fmtDay(last.date, { day: 'numeric', month: 'short', year: 'numeric' }))}</span>`);
-    else subBits.push('<span>No readings yet</span>');
+    else subBits.push('<span>Tap to add a value</span>');
     const value = last ? `${esc(fmtNum(last.value))}${it.unit ? ` <span class="h-unit">${esc(it.unit)}</span>` : ''}` : '<span class="muted">–</span>';
     let html = row('hitems', it.id, it.name, subBits.join(''), value, { cls: 'link-row', attrs: `data-action="h-open" aria-expanded="${open}"` });
     if (open) {
       const range = hRange(it);
-      html += `<li class="h-detail">${hSpark(it, list)}${range ? `<p class="muted h-range">${esc(range)}</p>` : ''}
+      html += `<li class="h-detail">${hSpark(it, list)}<div class="h-dhead">${range ? `<p class="muted h-range">${esc(range)}</p>` : ''}<button class="btn btn-ghost" data-action="h-value" data-id="${esc(it.id)}">${I.plus}Add value</button></div>
         ${list.length ? `<ul class="list">${list.slice().reverse().map((e) => {
           const s = hStatus(it, e.value);
           return row('hentries', e.id, '', '', `<span class="${s && s[0] === 'out' ? 'h-out' : ''}">${esc(fmtNum(e.value))}${it.unit ? ` <span class="h-unit">${esc(it.unit)}</span>` : ''}</span>`,
             { titleHtml: esc(fmtDay(e.date, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })) });
-        }).join('')}</ul>` : '<p class="muted h-range">No readings yet. Tap + Reading to add one.</p>'}</li>`;
+        }).join('')}</ul>` : ''}</li>`;
     }
     return html;
   };
@@ -1726,35 +1728,21 @@ PANELS.health = () => {
     </div>` + (tab === 'work' ? workoutHtml() : checksHtml());
 };
 
-// One reading = one date with values for any items in the chosen category (empty fields are skipped).
-function addReading() {
-  const H = state.health;
-  const cats = H.cats.filter((c) => H.items.some((i) => i.catId === c.id));
-  const orphans = H.items.filter((i) => !H.cats.some((c) => c.id === i.catId));
-  if (orphans.length) cats.push({ id: '__other', name: 'Other' });
-  if (!cats.length) {
-    toast(H.cats.length ? 'Add an item first, e.g. LDL cholesterol' : 'Add a category first, e.g. Heart');
-    return editItem(H.cats.length ? 'hitems' : 'hcats');
-  }
-  const multi = cats.length > 1;
-  const fields = [{ name: 'date', label: 'Date', type: 'date', required: true, value: todayKey() }];
-  if (multi) fields.push({ name: 'cat', label: 'Category', type: 'segment', value: cats[0].id, options: cats.map((c) => ({ value: c.id, label: c.name })) });
-  fields.push({ name: 'hint', type: 'note', label: 'Fill in only what you measured. Empty fields are skipped.' });
-  H.items.forEach((it) => {
-    const cid = H.cats.some((c) => c.id === it.catId) ? it.catId : '__other';
-    fields.push({ name: `v_${it.id}`, label: it.unit ? `${it.name} (${it.unit})` : it.name, type: 'decimal', noOpt: true, when: multi ? cid : undefined, item: it });
-  });
+// Logs one dated value for a single item (opened from that item's row).
+function addValue(itemId) {
+  const it = state.health.items.find((i) => i.id === itemId);
+  if (!it) return;
   openForm({
-    title: 'Add reading',
-    submitLabel: 'Save reading',
-    fields,
+    title: `Add ${it.name}`,
+    submitLabel: 'Save value',
+    fields: [
+      { name: 'date', label: 'Date', type: 'date', required: true, value: todayKey() },
+      { name: 'value', label: it.unit ? `Value (${it.unit})` : 'Value', type: 'decimal', required: true }],
     onSubmit(v) {
       if (!DATE_RE.test(v.date)) return 'Please pick a valid date.';
-      const got = H.items.filter((it) => v[`v_${it.id}`] != null);
-      if (!got.length) return 'Enter at least one value.';
-      got.forEach((it) => H.entries.push({ id: uid(), itemId: it.id, date: v.date, value: v[`v_${it.id}`] }));
-      ui.hTab = 'checks';
-      toast(`Saved ${got.length} value${got.length === 1 ? '' : 's'}`);
+      state.health.entries.push({ id: uid(), itemId: it.id, date: v.date, value: v.value });
+      ui.hOpen = it.id;
+      toast('Value saved');
     }
   });
 }
@@ -1796,7 +1784,7 @@ function openForm({ title, fields, submitLabel = 'Save', onSubmit, after }) {
     }
     const hint = f.hint ? `<small>${esc(f.hint)}</small>` : '';
     const when = f.when ? ` data-when="${f.when}"${showing(f) ? '' : ' hidden'}` : '';
-    return `<label class="field" for="${id}"${when}><span>${esc(f.label)}${f.required || f.noOpt ? '' : ' <small>(optional)</small>'}</span>${input}${hint}</label>`;
+    return `<label class="field" for="${id}"${when}><span>${esc(f.label)}${f.required ? '' : ' <small>(optional)</small>'}</span>${input}${hint}</label>`;
   }).join('');
   showModal(title, `<form id="modalForm" novalidate>${body}<p class="form-error" hidden></p>
     <div class="modal-actions"><button type="button" class="btn btn-ghost" data-action="close-modal">Cancel</button>
@@ -1991,6 +1979,7 @@ function editItem(list, id, after) {
       if (list === 'hcats' && state.health.cats.some((c) => c !== item && c.name.toLowerCase() === v.name.toLowerCase())) return 'A category with that name already exists.';
       if (list === 'wishlist' && v.kind !== 'buy') v.cost = 0;
       if (item) Object.assign(item, v); else arr.push({ id: uid(), ...v });
+      if (list === 'hitems' && !item) ui.hOpen = arr[arr.length - 1].id;
       let msg = item ? `${cap} updated` : `${cap} added`;
       if (list === 'daily' && !v.date.startsWith(ui.month + '-')) msg += ` · moved to ${monthLabel(v.date.slice(0, 7))}`;
       toast(list === 'installments' ? instToast(v, msg) : msg);
@@ -2390,7 +2379,7 @@ document.addEventListener('click', (e) => {
     case 'go': go(b.dataset.page); break;
     case 'h-tab': ui.hTab = b.dataset.tab; renderPanel('health'); break;
     case 'h-open': ui.hOpen = ui.hOpen === id ? null : id; renderPanel('health'); break;
-    case 'h-reading': addReading(); break;
+    case 'h-value': addValue(id); break;
     case 'sort-menu': openSortMenu(b); break;
     case 'set-sort': {
       const k = b.dataset.key, v = b.dataset.val;
