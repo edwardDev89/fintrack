@@ -3,16 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>FinTrack · Personal Finance Dashboard</title>
-<meta name="description" content="A minimalist, offline, single-file personal finance dashboard. Your data stays in your browser.">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23ffffff'/%3E%3Cstop offset='1' stop-color='%23d4d4d8'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='8' fill='url(%23g)'/%3E%3Cpath d='M8 21l5-6 4 3 7-8' fill='none' stroke='%2318181b' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<title>FinHealth · Personal Finance & Health</title>
+<meta name="description" content="A minimalist, offline dashboard for your finances and health. Your data stays in your browser.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23ffffff'/%3E%3Cstop offset='1' stop-color='%23d4d4d8'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='8' fill='url(%23g)'/%3E%3Cg transform='translate(4 4) scale(1)' fill='none' stroke='%2318181b' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3.5a8.5 8.5 0 1 1-7.9 5.3' stroke-width='2.6'/%3E%3Cpath d='M7.8 14.6l2.6-2.7 2 1.6 3.8-4.2' stroke-width='2.2'/%3E%3C/g%3E%3C/svg%3E">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <meta name="theme-color" content="#f7f7f8">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <!-- Not "black-translucent": on iOS 26 the page would run behind the clock and get blurred there. The head script picks black/default to match the theme. -->
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="FinTrack">
+<meta name="apple-mobile-web-app-title" content="FinHealth">
 <script>
   // Apply the saved theme before first paint to avoid a flash.
   try {
@@ -371,6 +371,33 @@
   .search-row { display: flex; align-items: center; gap: 8px; margin: 2px 0 10px; }
   .search-row .search-box { flex: 1; min-width: 0; margin: 0; }
   .search-row .sort-btn { width: 40px; height: 40px; }
+
+  /* Health page */
+  .h-seg { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; max-width: 360px; margin-bottom: 20px; background: var(--surface-2); border-radius: 999px; }
+  .h-seg button { border: 0; background: transparent; color: var(--muted); font: inherit; font-weight: 600; padding: 7px 10px; border-radius: 999px; cursor: pointer; transition: background-color .15s, color .15s; }
+  .h-seg button[aria-pressed="true"] { background: var(--surface); color: var(--text); box-shadow: 0 1px 3px rgba(0, 0, 0, .1); }
+  .hgroup + .hgroup { margin-top: 20px; }
+  .hg-head { display: flex; align-items: center; gap: 9px; padding: 6px 4px 8px; border-bottom: 1px solid var(--border); font-size: 12.5px; }
+  .hg-head svg.i { width: 18px; height: 18px; color: var(--text-2); }
+  .hg-head b { font-size: 14px; font-weight: 640; }
+  .hg-head .row-actions { margin-left: auto; }
+  .hg-head:hover .row-actions, .hg-head:focus-within .row-actions { opacity: 1; }
+  .hgroup .list .row:first-child { border-top: 0; }
+  .h-st { font-size: 11.5px; font-weight: 650; } .h-st.ok { color: var(--pos); } .h-st.out, .h-out { color: var(--warn); }
+  .h-unit { color: var(--muted); font-weight: 500; font-size: 12px; }
+  .h-detail { list-style: none; padding: 2px 4px 12px 14px; }
+  .h-detail .row { padding: 8px 4px; }
+  .h-spark { display: block; width: 100%; height: auto; max-height: 110px; margin: 2px 0 6px; }
+  .h-range { font-size: 12.5px; margin: 6px 4px; }
+  .icon-pick { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+  .icon-pick label { position: relative; cursor: pointer; }
+  .icon-pick input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+  .icon-pick span { display: grid; place-items: center; height: 44px; border-radius: 12px; border: 1px solid var(--border-strong); color: var(--text-2); transition: background-color .15s, border-color .15s; }
+  .icon-pick svg.i { width: 20px; height: 20px; }
+  .icon-pick input:checked + span { border-color: var(--accent); background: var(--accent-soft); color: var(--text); }
+  .icon-pick input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .segment.multi { grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); border-radius: 16px; }
+  .segment.multi span { border-radius: 12px; }
   .search-box { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 4px 0 13px; margin: 2px 0 10px; border: 1px solid var(--border-strong); border-radius: 999px; color: var(--muted); background: var(--surface); transition: border-color .15s, box-shadow .15s; }
   .search-box:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
   .search-box svg.i { width: 16px; height: 16px; }
@@ -467,7 +494,7 @@
 <body>
 <header class="topbar">
   <div class="wrap topbar-inner">
-    <div class="brand"><span class="logo" data-icon="logo"></span>FinTrack</div>
+    <div class="brand"><span class="logo" data-icon="logo"></span>FinHealth</div>
     <nav class="page-nav" id="pageNav" aria-label="Pages" hidden></nav>
     <span class="grow"></span>
     <div class="month-nav" id="monthNav" hidden>
@@ -486,6 +513,10 @@
           <span data-icon="cup"></span><span class="mi-text">Track daily expenses</span>
           <input type="checkbox" class="switch sm" id="dailyToggle" role="switch" aria-label="Track daily expenses">
         </label>
+        <label class="mi mi-switch" title="Adds a Health page for check-up results (e.g. cholesterol, blood sugar) and your workout sets.">
+          <span data-icon="activity"></span><span class="mi-text">Track health</span>
+          <input type="checkbox" class="switch sm" id="healthToggle" role="switch" aria-label="Track health">
+        </label>
         <hr>
         <button class="mi" data-action="export" data-icon="download" role="menuitem">Export backup (JSON)</button>
         <button class="mi" data-action="import" data-icon="upload" role="menuitem">Import backup</button>
@@ -500,9 +531,9 @@
 
 <main class="wrap">
   <div class="nojs" id="nojs">
-    <h2>Open FinTrack in a browser</h2>
+    <h2>Open FinHealth in a browser</h2>
     <p>This screen is a file preview, and previews can't run the app.</p>
-    <p>On a phone, open the FinTrack <b>web link</b> in Safari (iPhone) or Chrome (Android), then use “Add to Home Screen”.</p>
+    <p>On a phone, open the FinHealth <b>web link</b> in Safari (iPhone) or Chrome (Android), then use “Add to Home Screen”.</p>
   </div>
   <section class="hero" id="empty" hidden>
     <div>
@@ -571,7 +602,7 @@ const SERIES = [
 // Pages in nav order: [id, label, icon, panel]. The id is also the link (#monthly). Daily only shows when daily tracking is on.
 const PAGES = [
   ['home', 'Home', 'home', null], ['portfolio', 'Portfolio', 'growth', 'portfolio'], ['monthly', 'Monthly', 'receipt', 'expenses'],
-  ['daily', 'Daily', 'cup', 'daily'], ['goals', 'Goals', 'target', 'wishlist']
+  ['daily', 'Daily', 'cup', 'daily'], ['health', 'Health', 'activity', 'health'], ['goals', 'Goals', 'target', 'wishlist']
 ];
 const DATE_RE = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
 const GOAL_KINDS = { do: 'Year goal', buy: 'Spend goal' };
@@ -591,7 +622,8 @@ const MISC_LABEL = 'Miscellaneous';
 
 const ico = (d) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 const I = {
-  logo: ico('<path d="M4 17l5-6 4 3 7-8"/>'),
+  logo: ico('<path d="M12 3.5a8.5 8.5 0 1 1-7.9 5.3"/><path d="M7.8 14.6l2.6-2.7 2 1.6 3.8-4.2" stroke-width="2"/>'),
+  activity: ico('<path d="M3 12h4l2-6 4 12 2-6h6"/>'),
   plus: ico('<path d="M12 5v14M5 12h14"/>'),
   edit: ico('<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>'),
   trash: ico('<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/>'),
@@ -623,6 +655,20 @@ const I = {
   target: ico('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>')
 };
 
+// Icons you can choose for a health category.
+const HICONS = {
+  heart: '<path d="M12 20.5s-7.5-4.6-7.5-10.6A4.1 4.1 0 0 1 12 7.4a4.1 4.1 0 0 1 7.5 2.5c0 6-7.5 10.6-7.5 10.6z"/>',
+  drop: '<path d="M12 3.5c-3.5 5-6 8.2-6 11a6 6 0 0 0 12 0c0-2.8-2.5-6-6-11z"/>',
+  body: '<circle cx="12" cy="5" r="2.5"/><path d="M12 8.5v7M7 11l5-1.5 5 1.5M9.5 21l2.5-5.5 2.5 5.5"/>',
+  scale: '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8.5 10a5 5 0 0 1 7 0M12 10l1.6-1.8"/>',
+  activity: '<path d="M3 12h4l2-6 4 12 2-6h6"/>',
+  flask: '<path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.8 3h10.4a2 2 0 0 0 1.8-3l-5-9V3"/><path d="M7.5 15h9"/>',
+  pill: '<rect x="3" y="8.5" width="18" height="7" rx="3.5" transform="rotate(-35 12 12)"/><path d="M9.8 8.8l4.4 6.4"/>',
+  thermo: '<path d="M14 14.8V5a2 2 0 0 0-4 0v9.8a4 4 0 1 0 4 0z"/><path d="M12 9v7"/>',
+  eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  moon: '<path d="M20.5 13.5A8.5 8.5 0 1 1 10.5 3.5a6.8 6.8 0 0 0 10 10z"/>'
+};
+
 /* ---------- Helpers ---------- */
 const $ = (s, root = document) => root.querySelector(s);
 const $$ = (s, root = document) => Array.from(root.querySelectorAll(s));
@@ -641,12 +687,14 @@ const monthDiff = (a, b) => { const [ay, am] = a.split('-').map(Number), [by, bm
 function defaultState() {
   return {
     version: 2,
-    settings: { currency: 'MYR', theme: document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light', hidden: [], name: '', daily: false, open: [], collapsed: [], order: CARD_KEYS.slice(), sort: { ...DEFAULT_SORT }, masked: [] },
+    settings: { currency: 'MYR', theme: document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light', hidden: [], name: '', daily: false, health: false, open: [], collapsed: [], order: CARD_KEYS.slice(), sort: { ...DEFAULT_SORT }, masked: [] },
     categories: DEFAULT_CATEGORIES.map((name) => ({ id: uid(), name })),
     portfolioGoal: 0,
     installments: [],
     daily: [],
     wishlist: {},
+    health: { cats: [], items: [], entries: [] },
+    workout: { sets: [], exercises: [] },
     months: {}
   };
 }
@@ -668,6 +716,7 @@ function normalize(d) {
   out.settings.hidden = Array.isArray(s.hidden) ? s.hidden.filter((x) => SERIES.some((sr) => sr.key === x)) : [];
   out.settings.name = str(s.name).trim().slice(0, 40);
   out.settings.daily = s.daily === true;
+  out.settings.health = s.health === true;
   out.settings.open = Array.isArray(s.open) ? s.open.filter((x) => CARD_KEYS.includes(x)) : [];
   out.settings.collapsed = Array.isArray(s.collapsed) ? s.collapsed.filter((x) => ['once', 'inst', 'daily'].includes(x)) : [];
   const order = Array.isArray(s.order) ? s.order.filter((x, i, a) => CARD_KEYS.includes(x) && a.indexOf(x) === i) : [];
@@ -685,6 +734,21 @@ function normalize(d) {
       id: id(p.id), name: str(p.name, 'Installment'), categoryId: str(p.categoryId), monthly: num(p.monthly),
       months: Math.min(600, Math.max(1, Math.round(Number(p.months)) || 1)), start: p.start
     }));
+  // Health checks and workout (both optional).
+  const optNum = (v) => (v == null || v === '' || !Number.isFinite(Number(v)) ? null : Math.round(Number(v) * 100) / 100);
+  const int = (v, lo, hi, def) => { const n = Math.round(Number(v)); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : def; };
+  const hs = d.health && typeof d.health === 'object' ? d.health : {};
+  out.health.cats = objs(hs.cats).map((c) => ({ id: id(c.id), name: str(c.name, 'Category').slice(0, 40), icon: HICONS[c.icon] ? c.icon : 'activity' }));
+  const catIds = new Set(out.health.cats.map((c) => c.id));
+  out.health.items = objs(hs.items).map((i) => ({ id: id(i.id), catId: catIds.has(i.catId) ? i.catId : '', name: str(i.name, 'Item').slice(0, 60), unit: str(i.unit).slice(0, 20), min: optNum(i.min), max: optNum(i.max) }));
+  const itemIds = new Set(out.health.items.map((i) => i.id));
+  out.health.entries = objs(hs.entries).filter((e) => itemIds.has(e.itemId) && DATE_RE.test(e.date) && optNum(e.value) != null)
+    .map((e) => ({ id: id(e.id), itemId: e.itemId, date: e.date, value: optNum(e.value) }));
+  const ws = d.workout && typeof d.workout === 'object' ? d.workout : {};
+  out.workout.sets = objs(ws.sets).map((x) => ({ id: id(x.id), name: str(x.name, 'Set').slice(0, 40) }));
+  const setIds = new Set(out.workout.sets.map((x) => x.id));
+  out.workout.exercises = objs(ws.exercises).filter((x) => setIds.has(x.setId))
+    .map((x) => ({ id: id(x.id), setId: x.setId, name: str(x.name, 'Exercise').slice(0, 60), sets: int(x.sets, 1, 20, 3), reps: int(x.reps, 1, 500, 10), max: optNum(x.max) }));
   if (d.wishlist && typeof d.wishlist === 'object' && !Array.isArray(d.wishlist)) {
     for (const [y, items] of Object.entries(d.wishlist)) {
       if (!/^\d{4}$/.test(y)) continue;
@@ -962,7 +1026,7 @@ function breakdown(el, items, totalLabel, emptyMsg, showTotal = true) {
 }
 
 /* ---------- Rendering ---------- */
-const pagesOn = () => PAGES.filter(([k]) => k !== 'daily' || state.settings.daily);
+const pagesOn = () => PAGES.filter(([k]) => (k !== 'daily' || state.settings.daily) && (k !== 'health' || state.settings.health));
 const currentPage = () => {
   const h = location.hash.replace(/^#\/?/, '');
   return pagesOn().some(([k]) => k === h) ? h : 'home';
@@ -981,11 +1045,13 @@ function render() {
   const has = !!ui.month;
   $('#empty').hidden = has;
   $('#dash').hidden = !has;
-  $('#monthNav').hidden = !has;
+  // Health readings carry their own dates, so the month picker doesn't apply there.
+  $('#monthNav').hidden = !has || currentPage() === 'health';
   $('#deleteMonthItem').hidden = !has;
   $('#themeToggle').innerHTML = state.settings.theme === 'dark' ? I.sun : I.moon;
   $('#currencySelect').value = state.settings.currency;
   $('#dailyToggle').checked = state.settings.daily;
+  $('#healthToggle').checked = state.settings.health;
   renderNav(has);
   if (!has) return;
   renderMonthNav(keys);
@@ -1324,7 +1390,7 @@ const actions = (list, id) => `
     <button class="icon-btn sm danger" data-action="delete" data-list="${list}" data-id="${esc(id)}" aria-label="Delete" title="Delete">${I.trash}</button>
   </div>`;
 const row = (list, id, title, sub, value, opts = {}) => `
-  <li class="row${opts.cls ? ' ' + opts.cls : ''}" data-id="${esc(id)}">${opts.lead || ''}
+  <li class="row${opts.cls ? ' ' + opts.cls : ''}" data-id="${esc(id)}"${opts.attrs ? ' ' + opts.attrs : ''}>${opts.lead || ''}
     <div class="row-main">${opts.kicker ? `<div class="row-kicker">${opts.kicker}</div>` : ''}<div class="row-title">${opts.titleHtml != null ? opts.titleHtml : esc(title)}</div>${sub ? `<div class="row-sub">${sub}</div>` : ''}</div>
     <div class="row-value">${value}</div>${actions(list, id)}
   </li>`;
@@ -1558,6 +1624,141 @@ function closeModal() {
   if (lastFocus && lastFocus.focus) lastFocus.focus();
 }
 
+/* ---------- Health (checks & workout) ---------- */
+// Health is optional (⋮ → Track health). Checks: your own items grouped into categories with an icon,
+// logged as dated readings. Workout: sets (e.g. Set A, Set B) with exercises, sets × reps and a max weight.
+const hIco = (k) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${HICONS[k] || HICONS.activity}</svg>`;
+const fmtNum = (v) => String(Math.round(v * 100) / 100);
+const hEntries = (itemId) => state.health.entries.filter((e) => e.itemId === itemId)
+  .sort((a, b) => a.date.localeCompare(b.date) || String(a.id).localeCompare(String(b.id)));
+function hStatus(it, v) {
+  if (it.max != null && v > it.max) return ['out', '⚠ above target'];
+  if (it.min != null && v < it.min) return ['out', '⚠ below target'];
+  return it.max != null || it.min != null ? ['ok', '✓ in range'] : null;
+}
+function hRange(it) {
+  const u = it.unit ? ` ${it.unit}` : '';
+  if (it.min != null && it.max != null) return `Target ${fmtNum(it.min)}–${fmtNum(it.max)}${u}`;
+  if (it.max != null) return `Target up to ${fmtNum(it.max)}${u}`;
+  if (it.min != null) return `Target from ${fmtNum(it.min)}${u}`;
+  return '';
+}
+// Small trend line with the target band, for an opened item.
+function hSpark(it, list) {
+  if (list.length < 2) return '';
+  const W = 320, H = 84, vs = list.map((e) => e.value), ref = vs.slice();
+  if (it.min != null) ref.push(it.min);
+  if (it.max != null) ref.push(it.max);
+  let lo = Math.min(...ref), hi = Math.max(...ref);
+  const span = hi - lo || 1; lo -= span * 0.15; hi += span * 0.15;
+  const X = (i) => 6 + (i * (W - 12)) / (vs.length - 1), Y = (v) => 6 + (H - 12) * (1 - (v - lo) / (hi - lo));
+  let band = '';
+  if (it.min != null || it.max != null) {
+    const top = Y(it.max != null ? it.max : hi), bot = Y(it.min != null ? it.min : lo);
+    band = `<rect x="0" y="${top}" width="${W}" height="${Math.max(0, bot - top)}" fill="var(--accent-soft)"/>`;
+  }
+  const pts = vs.map((v, i) => [X(i), Y(v)]), [lx, ly] = pts[pts.length - 1];
+  return `<svg class="h-spark" viewBox="0 0 ${W} ${H}" aria-hidden="true">${band}<path d="${smoothPath(pts)}" fill="none" stroke="var(--c2)" stroke-width="2.2" stroke-linecap="round"/><circle cx="${lx}" cy="${ly}" r="3.5" fill="var(--c1)"/></svg>`;
+}
+const hHeadActions = (list, id) => actions(list, id);
+
+function checksHtml() {
+  const H = state.health;
+  const all = H.entries.map((e) => e.date).sort();
+  const sub = H.items.length ? `${H.items.length} item${H.items.length === 1 ? '' : 's'}${all.length ? ` · last reading ${esc(fmtDay(all[all.length - 1], { day: 'numeric', month: 'short', year: 'numeric' }))}` : ''}` : 'Add a category, then the items you want to track';
+  const head = `<div class="panel-head"><div><h3>Health checks</h3><p>${sub}</p></div><div class="chips">
+    <button class="btn btn-ghost" data-action="add" data-list="hcats">${I.plus}Category</button>
+    <button class="btn btn-ghost" data-action="add" data-list="hitems">${I.plus}Item</button>
+    <button class="btn btn-primary" data-action="h-reading">${I.plus}Reading</button></div></div>`;
+  if (!H.cats.length && !H.items.length) return head + emptyList('Start with a category such as <b>Heart</b> or <b>Blood</b>, pick an icon, then add items like LDL cholesterol or fasting glucose with your own target range.');
+  const groups = H.cats.map((c) => [c, H.items.filter((i) => i.catId === c.id)]);
+  const other = H.items.filter((i) => !H.cats.some((c) => c.id === i.catId));
+  if (other.length) groups.push([{ id: '', name: 'Other', icon: 'activity' }, other]);
+  const itemRow = (it) => {
+    const list = hEntries(it.id), last = list[list.length - 1], open = ui.hOpen === it.id;
+    const st = last ? hStatus(it, last.value) : null;
+    const subBits = [];
+    if (st) subBits.push(`<span class="h-st ${st[0]}">${st[1]}</span>`);
+    if (last) subBits.push(`<span>${esc(fmtDay(last.date, { day: 'numeric', month: 'short', year: 'numeric' }))}</span>`);
+    else subBits.push('<span>No readings yet</span>');
+    const value = last ? `${esc(fmtNum(last.value))}${it.unit ? ` <span class="h-unit">${esc(it.unit)}</span>` : ''}` : '<span class="muted">–</span>';
+    let html = row('hitems', it.id, it.name, subBits.join(''), value, { cls: 'link-row', attrs: `data-action="h-open" aria-expanded="${open}"` });
+    if (open) {
+      const range = hRange(it);
+      html += `<li class="h-detail">${hSpark(it, list)}${range ? `<p class="muted h-range">${esc(range)}</p>` : ''}
+        ${list.length ? `<ul class="list">${list.slice().reverse().map((e) => {
+          const s = hStatus(it, e.value);
+          return row('hentries', e.id, '', '', `<span class="${s && s[0] === 'out' ? 'h-out' : ''}">${esc(fmtNum(e.value))}${it.unit ? ` <span class="h-unit">${esc(it.unit)}</span>` : ''}</span>`,
+            { titleHtml: esc(fmtDay(e.date, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })) });
+        }).join('')}</ul>` : '<p class="muted h-range">No readings yet. Tap + Reading to add one.</p>'}</li>`;
+    }
+    return html;
+  };
+  return head + groups.map(([c, items]) => `<div class="hgroup">
+      <div class="hg-head">${hIco(c.icon)}<b>${esc(c.name)}</b><span class="muted">${items.length} item${items.length === 1 ? '' : 's'}</span>${c.id ? hHeadActions('hcats', c.id) : ''}</div>
+      ${items.length ? `<ul class="list">${items.map(itemRow).join('')}</ul>` : `<p class="muted h-range">No items yet · <button class="link" data-action="add" data-list="hitems" data-cat="${esc(c.id)}">Add one</button></p>`}
+    </div>`).join('');
+}
+
+function workoutHtml() {
+  const W = state.workout;
+  const sub = W.sets.length ? `${W.sets.length} set${W.sets.length === 1 ? '' : 's'} · ${W.exercises.length} exercise${W.exercises.length === 1 ? '' : 's'}` : 'Create your sets, e.g. Set A and Set B';
+  const head = `<div class="panel-head"><div><h3>Workout</h3><p>${sub}</p></div><div class="chips">
+    <button class="btn btn-ghost" data-action="add" data-list="wsets">${I.plus}Set</button>
+    <button class="btn btn-primary" data-action="add" data-list="wex">${I.plus}Exercise</button></div></div>`;
+  if (!W.sets.length) return head + emptyList('Add a set such as <b>Set A</b>, then list its exercises with sets × reps and the most weight you can lift.');
+  return head + W.sets.map((s) => {
+    const ex = W.exercises.filter((x) => x.setId === s.id);
+    return `<div class="hgroup">
+      <div class="hg-head"><b>${esc(s.name)}</b>${hHeadActions('wsets', s.id)}</div>
+      ${ex.length ? `<ul class="list">${ex.map((x) => row('wex', x.id, x.name, `<span class="badge">${x.sets} × ${x.reps}</span>`,
+        x.max != null ? `${esc(fmtNum(x.max))} kg<small>max</small>` : '')).join('')}</ul>`
+        : `<p class="muted h-range">No exercises yet · <button class="link" data-action="add" data-list="wex" data-set="${esc(s.id)}">Add one</button></p>`}
+    </div>`;
+  }).join('');
+}
+
+PANELS.health = () => {
+  const tab = ui.hTab === 'work' ? 'work' : 'checks';
+  return `<div class="h-seg" role="tablist" aria-label="Health sections">
+      <button type="button" role="tab" data-action="h-tab" data-tab="checks" aria-pressed="${tab === 'checks'}">Checks</button>
+      <button type="button" role="tab" data-action="h-tab" data-tab="work" aria-pressed="${tab === 'work'}">Workout</button>
+    </div>` + (tab === 'work' ? workoutHtml() : checksHtml());
+};
+
+// One reading = one date with values for any items in the chosen category (empty fields are skipped).
+function addReading() {
+  const H = state.health;
+  const cats = H.cats.filter((c) => H.items.some((i) => i.catId === c.id));
+  const orphans = H.items.filter((i) => !H.cats.some((c) => c.id === i.catId));
+  if (orphans.length) cats.push({ id: '__other', name: 'Other' });
+  if (!cats.length) {
+    toast(H.cats.length ? 'Add an item first, e.g. LDL cholesterol' : 'Add a category first, e.g. Heart');
+    return editItem(H.cats.length ? 'hitems' : 'hcats');
+  }
+  const multi = cats.length > 1;
+  const fields = [{ name: 'date', label: 'Date', type: 'date', required: true, value: todayKey() }];
+  if (multi) fields.push({ name: 'cat', label: 'Category', type: 'segment', value: cats[0].id, options: cats.map((c) => ({ value: c.id, label: c.name })) });
+  fields.push({ name: 'hint', type: 'note', label: 'Fill in only what you measured. Empty fields are skipped.' });
+  H.items.forEach((it) => {
+    const cid = H.cats.some((c) => c.id === it.catId) ? it.catId : '__other';
+    fields.push({ name: `v_${it.id}`, label: it.unit ? `${it.name} (${it.unit})` : it.name, type: 'decimal', noOpt: true, when: multi ? cid : undefined, item: it });
+  });
+  openForm({
+    title: 'Add reading',
+    submitLabel: 'Save reading',
+    fields,
+    onSubmit(v) {
+      if (!DATE_RE.test(v.date)) return 'Please pick a valid date.';
+      const got = H.items.filter((it) => v[`v_${it.id}`] != null);
+      if (!got.length) return 'Enter at least one value.';
+      got.forEach((it) => H.entries.push({ id: uid(), itemId: it.id, date: v.date, value: v[`v_${it.id}`] }));
+      ui.hTab = 'checks';
+      toast(`Saved ${got.length} value${got.length === 1 ? '' : 's'}`);
+    }
+  });
+}
+
 function openForm({ title, fields, submitLabel = 'Save', onSubmit, after }) {
   const sym = esc(currencySymbol());
   // A 'segment' field (e.g. Commitment / Installment) shows only the fields whose `when` matches its value.
@@ -1568,8 +1769,12 @@ function openForm({ title, fields, submitLabel = 'Save', onSubmit, after }) {
     const v = f.value == null ? '' : f.value;
     if (f.type === 'checkbox') return `<label class="check"><input type="checkbox" id="${id}" name="${f.name}"${v ? ' checked' : ''}><span>${esc(f.label)}</span></label>`;
     if (f.type === 'segment') {
-      return `<div class="field"><span>${esc(f.label)}</span><div class="segment" role="radiogroup" aria-label="${esc(f.label)}">${f.options.map((o) =>
+      return `<div class="field"><span>${esc(f.label)}</span><div class="segment${f.options.length > 2 ? ' multi' : ''}" role="radiogroup" aria-label="${esc(f.label)}">${f.options.map((o) =>
         `<label><input type="radio" name="${f.name}" value="${esc(o.value)}"${o.value === v ? ' checked' : ''}><span>${esc(o.label)}</span></label>`).join('')}</div></div>`;
+    }
+    if (f.type === 'icons') {
+      return `<div class="field"><span>${esc(f.label)}</span><div class="icon-pick" role="radiogroup" aria-label="${esc(f.label)}">${Object.keys(HICONS).map((k) =>
+        `<label title="${k}"><input type="radio" name="${f.name}" value="${k}"${k === v ? ' checked' : ''} aria-label="${k}"><span>${hIco(k)}</span></label>`).join('')}</div></div>`;
     }
     if (f.type === 'note') return `<p class="form-note"${f.when ? ` data-when="${f.when}"` : ''}${showing(f) ? '' : ' hidden'}>${esc(f.label)}</p>`;
     let input;
@@ -1582,6 +1787,8 @@ function openForm({ title, fields, submitLabel = 'Save', onSubmit, after }) {
         (f.allowNew ? `<input type="text" id="${id}-new" name="${f.name}__new" placeholder="New category name" maxlength="40" autocomplete="off"${v === NEW_OPTION ? '' : ' hidden'}>` : '');
     } else if (f.type === 'number') {
       input = `<div class="money-input"><span>${sym}</span><input type="number" inputmode="decimal" step="0.01" min="0" id="${id}" name="${f.name}" value="${v === '' ? '' : esc(v)}" placeholder="0.00"></div>`;
+    } else if (f.type === 'decimal') {
+      input = `<input type="number" inputmode="decimal" step="any" min="0" id="${id}" name="${f.name}" value="${v === '' ? '' : esc(v)}" placeholder="${esc(f.placeholder || '')}">`;
     } else if (f.type === 'int') {
       input = `<input type="number" inputmode="numeric" step="1" min="${f.min || 1}" max="${f.max || 600}" id="${id}" name="${f.name}" value="${esc(v)}" placeholder="${esc(f.placeholder || '')}">`;
     } else {
@@ -1589,7 +1796,7 @@ function openForm({ title, fields, submitLabel = 'Save', onSubmit, after }) {
     }
     const hint = f.hint ? `<small>${esc(f.hint)}</small>` : '';
     const when = f.when ? ` data-when="${f.when}"${showing(f) ? '' : ' hidden'}` : '';
-    return `<label class="field" for="${id}"${when}><span>${esc(f.label)}${f.required ? '' : ' <small>(optional)</small>'}</span>${input}${hint}</label>`;
+    return `<label class="field" for="${id}"${when}><span>${esc(f.label)}${f.required || f.noOpt ? '' : ' <small>(optional)</small>'}</span>${input}${hint}</label>`;
   }).join('');
   showModal(title, `<form id="modalForm" novalidate>${body}<p class="form-error" hidden></p>
     <div class="modal-actions"><button type="button" class="btn btn-ghost" data-action="close-modal">Cancel</button>
@@ -1616,11 +1823,17 @@ function openForm({ title, fields, submitLabel = 'Save', onSubmit, after }) {
       if (f.when && f.when !== vals[seg.name]) continue;
       const el = form.elements[f.name];
       if (f.type === 'checkbox') { vals[f.name] = el.checked; continue; }
+      if (f.type === 'icons') { vals[f.name] = el.value || f.value; continue; }
       const raw = el.value.trim();
       if (f.type === 'number') {
         if (raw === '') { if (f.required) return fail(f.requiredMsg || `${f.label} is required.`); vals[f.name] = f.emptyNull ? null : 0; continue; }
         const n = Number(raw);
         if (!Number.isFinite(n) || n < 0) return fail(`${f.label} must be a positive number.`);
+        vals[f.name] = Math.round(n * 100) / 100;
+      } else if (f.type === 'decimal') {
+        if (raw === '') { if (f.required) return fail(f.requiredMsg || `${f.label} is required.`); vals[f.name] = null; continue; }
+        const n = Number(raw);
+        if (!Number.isFinite(n) || n < 0) return fail(`${f.label} must be a number.`);
         vals[f.name] = Math.round(n * 100) / 100;
       } else if (f.type === 'int') {
         const n = Number(raw);
@@ -1717,11 +1930,38 @@ const SCHEMAS = {
     { name: 'amount', label: 'Amount', type: 'number', required: true },
     { name: 'date', label: 'Date', type: 'date', required: true, value: todayKey(), hint: 'Forgot to log something? Change the date here.' }] },
   categories: { noun: 'category', fields: () => [
-    { name: 'name', label: 'Category name', required: true, placeholder: 'e.g. Groceries' }] }
+    { name: 'name', label: 'Category name', required: true, placeholder: 'e.g. Groceries' }] },
+  hcats: { noun: 'category', fields: () => [
+    { name: 'name', label: 'Category name', required: true, placeholder: 'e.g. Heart, Blood, Kidney' },
+    { name: 'icon', label: 'Icon', type: 'icons', value: 'heart' }] },
+  hitems: { noun: 'health item', fields: () => [
+    { name: 'name', label: 'Name', required: true, placeholder: 'e.g. LDL cholesterol, Fasting glucose' },
+    { name: 'catId', label: 'Category', type: 'select', required: true, options: state.health.cats.map((c) => ({ value: c.id, label: c.name })),
+      value: ui.hNewCat && state.health.cats.some((c) => c.id === ui.hNewCat) ? ui.hNewCat : (state.health.cats[0] || {}).id },
+    { name: 'unit', label: 'Unit', placeholder: 'e.g. mmol/L, %, kg, mmHg' },
+    { name: 'min', label: 'Target from', type: 'decimal', hint: 'Copy the range from your lab report or doctor. Leave empty if there is none.' },
+    { name: 'max', label: 'Target up to', type: 'decimal' }] },
+  hentries: { noun: 'reading', fields: () => [
+    { name: 'date', label: 'Date', type: 'date', required: true, value: todayKey() },
+    { name: 'value', label: 'Value', type: 'decimal', required: true }] },
+  wsets: { noun: 'set', fields: () => [
+    { name: 'name', label: 'Set name', required: true, placeholder: 'e.g. Set A' }] },
+  wex: { noun: 'exercise', fields: () => [
+    { name: 'name', label: 'Exercise', required: true, placeholder: 'e.g. Bench press' },
+    { name: 'setId', label: 'Set', type: 'select', required: true, options: state.workout.sets.map((x) => ({ value: x.id, label: x.name })),
+      value: ui.hNewSet && state.workout.sets.some((x) => x.id === ui.hNewSet) ? ui.hNewSet : (state.workout.sets[0] || {}).id },
+    { name: 'sets', label: 'Sets', type: 'int', required: true, min: 1, max: 20, value: 3 },
+    { name: 'reps', label: 'Reps', type: 'int', required: true, min: 1, max: 500, value: 10 },
+    { name: 'max', label: 'Max weight (kg)', type: 'decimal', hint: 'The most you can lift for this exercise. Leave empty for bodyweight moves.' }] }
 };
 
 function getList(list) {
   if (list === 'categories') return state.categories;
+  if (list === 'hcats') return state.health.cats;
+  if (list === 'hitems') return state.health.items;
+  if (list === 'hentries') return state.health.entries;
+  if (list === 'wsets') return state.workout.sets;
+  if (list === 'wex') return state.workout.exercises;
   if (list === 'installments') return state.installments;
   if (list === 'daily') return state.daily;
   if (list === 'wishlist') { const y = wishYear(); return state.wishlist[y] || (state.wishlist[y] = []); }
@@ -1734,6 +1974,8 @@ function editItem(list, id, after) {
   const item = id ? arr.find((x) => x.id === id) : null;
   if (id && !item) return;
   if (list === 'expenses' && !item) return addExpense();
+  if (list === 'hitems' && !item && !state.health.cats.length) { toast('Add a category first'); return editItem('hcats'); }
+  if (list === 'wex' && !item && !state.workout.sets.length) { toast('Add a set first, e.g. Set A'); return editItem('wsets'); }
   const cap = schema.noun[0].toUpperCase() + schema.noun.slice(1);
   openForm({
     title: item ? `Edit ${schema.noun}` : `Add ${schema.noun}`,
@@ -1744,6 +1986,9 @@ function editItem(list, id, after) {
       if (list === 'categories' && state.categories.some((c) => c !== item && c.name.toLowerCase() === v.name.toLowerCase())) return 'A category with that name already exists.';
       if (list === 'installments' && !MONTH_RE.test(v.start)) return 'Please enter the first payment month as YYYY-MM.';
       if (list === 'daily' && !DATE_RE.test(v.date)) return 'Please pick a valid date.';
+      if (list === 'hentries' && !DATE_RE.test(v.date)) return 'Please pick a valid date.';
+      if (list === 'hitems' && v.min != null && v.max != null && v.min > v.max) return '“Target from” is higher than “Target up to”.';
+      if (list === 'hcats' && state.health.cats.some((c) => c !== item && c.name.toLowerCase() === v.name.toLowerCase())) return 'A category with that name already exists.';
       if (list === 'wishlist' && v.kind !== 'buy') v.cost = 0;
       if (item) Object.assign(item, v); else arr.push({ id: uid(), ...v });
       let msg = item ? `${cap} updated` : `${cap} added`;
@@ -1797,14 +2042,22 @@ function deleteItem(list, id, after) {
   const arr = getList(list);
   const item = arr.find((x) => x.id === id);
   if (!item) return;
-  const name = item.name || item.label || catName(item.categoryId);
+  const name = list === 'hentries' ? `${(state.health.items.find((i) => i.id === item.itemId) || {}).name || 'Reading'} on ${fmtDay(item.date, { day: 'numeric', month: 'short', year: 'numeric' })}`
+    : item.name || item.label || catName(item.categoryId);
   const extra = list === 'categories' ? ' Expenses and installments in this category will become “Uncategorized”.'
-    : list === 'installments' ? ' It will be removed from every month, including past ones.' : '';
+    : list === 'installments' ? ' It will be removed from every month, including past ones.'
+    : list === 'hcats' ? ' Its items and all their readings will be removed too.'
+    : list === 'hitems' ? ' All its readings will be removed too.'
+    : list === 'wsets' ? ' Its exercises will be removed too.' : '';
   confirmDialog({
     title: `Delete ${SCHEMAS[list].noun}?`,
     message: `“${esc(name)}” will be removed.${extra}`,
     onConfirm() {
       arr.splice(arr.indexOf(item), 1);
+      const H = state.health;
+      if (list === 'hcats') { const gone = H.items.filter((i) => i.catId === id).map((i) => i.id); H.items = H.items.filter((i) => i.catId !== id); H.entries = H.entries.filter((e) => !gone.includes(e.itemId)); }
+      if (list === 'hitems') H.entries = H.entries.filter((e) => e.itemId !== id);
+      if (list === 'wsets') state.workout.exercises = state.workout.exercises.filter((x) => x.setId !== id);
       if (list === 'categories') {
         Object.values(state.months).forEach((m) => m.expenses.forEach((e) => { if (e.categoryId === id) e.categoryId = ''; }));
         state.installments.forEach((p) => { if (p.categoryId === id) p.categoryId = ''; });
@@ -1843,7 +2096,7 @@ function editIncome() {
 // Asks for (or changes) the name used in the greeting. `welcome` is the first-run version shown after "Start this month".
 function editName(welcome) {
   openForm({
-    title: welcome ? 'Welcome to FinTrack 👋' : 'Your name',
+    title: welcome ? 'Welcome to FinHealth 👋' : 'Your name',
     submitLabel: welcome ? 'Let’s go' : 'Save',
     fields: [{ name: 'name', label: 'What should we call you?', placeholder: 'e.g. Edward', value: state.settings.name,
       hint: welcome ? 'Used for your greeting. You can change it later in the ⋮ menu.' : 'Leave empty to remove it.' }],
@@ -2008,13 +2261,13 @@ function exportData(auto) {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   // Same name every time, so saving to the same folder replaces the previous backup.
-  a.download = 'fintrack-backup.json';
+  a.download = 'finhealth-backup.json';
   document.body.appendChild(a);
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   try { localStorage.setItem(BACKUP_KEY, String(Date.now())); } catch (e) { /* ignore */ }
-  toast(auto ? 'Weekly backup saved · fintrack-backup.json' : 'Backup downloaded');
+  toast(auto ? 'Weekly backup saved · finhealth-backup.json' : 'Backup downloaded');
 }
 
 function importData(file) {
@@ -2042,7 +2295,7 @@ function resetAll() {
 }
 
 /* ---------- Weekly backup & automatic months ---------- */
-// Every 7 days FinTrack exports the backup file by itself when opened (the same as ⋮ → Export backup).
+// Every 7 days FinHealth exports the backup file by itself when opened (the same as ⋮ → Export backup).
 // The time of the last export is kept outside the data, so it isn't part of the backup file.
 const BACKUP_KEY = 'financeDashboard.lastBackup';
 const BACKUP_DAYS = 7;
@@ -2053,7 +2306,7 @@ function autoBackup() {
   if (Date.now() - last < BACKUP_DAYS * 864e5) return;
   exportData(true);
 }
-// Opening FinTrack in a new month creates it (and any months missed in between) by copying the
+// Opening FinHealth in a new month creates it (and any months missed in between) by copying the
 // latest month, the same as + Month with copy. Returns true when months were added.
 function autoFillMonths() {
   const keys = monthKeys(), now = currentKey();
@@ -2135,6 +2388,9 @@ document.addEventListener('click', (e) => {
     case 'reset': resetAll(); break;
     case 'daily-date': setDailyDate(b.dataset.date); break;
     case 'go': go(b.dataset.page); break;
+    case 'h-tab': ui.hTab = b.dataset.tab; renderPanel('health'); break;
+    case 'h-open': ui.hOpen = ui.hOpen === id ? null : id; renderPanel('health'); break;
+    case 'h-reading': addReading(); break;
     case 'sort-menu': openSortMenu(b); break;
     case 'set-sort': {
       const k = b.dataset.key, v = b.dataset.val;
@@ -2180,7 +2436,7 @@ document.addEventListener('click', (e) => {
       save(); renderTrend();
       break;
     }
-    case 'add': editItem(list); break;
+    case 'add': ui.hNewCat = b.dataset.cat; ui.hNewSet = b.dataset.set; editItem(list); break;
     case 'edit': editItem(list, id, list === 'categories' ? manageCategories : undefined); break;
     case 'delete': deleteItem(list, id, list === 'categories' ? manageCategories : undefined); break;
     case 'edit-income': editIncome(); break;
@@ -2221,6 +2477,15 @@ document.addEventListener('change', (e) => {
     state.settings.daily = e.target.checked;
     persist();
     toast(e.target.checked ? 'Daily page is on. Log everyday spending there.' : 'Daily tracking is off. Your entries are kept.');
+  }
+  if (e.target.id === 'healthToggle') {
+    state.settings.health = e.target.checked;
+    // Start with three empty categories the first time.
+    if (e.target.checked && !state.health.cats.length && !state.health.items.length) {
+      state.health.cats = [['Heart', 'heart'], ['Blood', 'drop'], ['Body', 'body']].map(([name, icon]) => ({ id: uid(), name, icon }));
+    }
+    persist();
+    toast(e.target.checked ? 'Health page is on. Add your check-ups and workout there.' : 'Health page is hidden. Your data is kept.');
   }
 });
 $('#currencySelect').addEventListener('change', (e) => { state.settings.currency = e.target.value; fmtCache = {}; persist(); toast(`Currency set to ${e.target.value}`); });

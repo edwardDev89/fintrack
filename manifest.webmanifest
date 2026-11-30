@@ -1,7 +1,7 @@
 {
-  "name": "FinTrack · Personal Finance Dashboard",
-  "short_name": "FinTrack",
-  "description": "Clarity for your financial journey. A private, offline personal finance dashboard.",
+  "name": "FinHealth · Personal Finance & Health",
+  "short_name": "FinHealth",
+  "description": "Clarity for your financial journey. A private, offline dashboard for your money and health.",
   "start_url": "./fintrack.html",
   "scope": "./",
   "display": "standalone",
