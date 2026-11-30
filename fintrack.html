@@ -467,8 +467,8 @@
   .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }
 
   /* Toasts & footer */
-  .toasts { position: fixed; bottom: calc(20px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); display: grid; gap: 8px; z-index: 60; justify-items: center; }
-  .toast { background: var(--text); color: var(--bg); padding: 10px 16px; border-radius: 999px; font-size: 13px; font-weight: 520; box-shadow: var(--shadow-lg); animation: pop .2s ease-out; }
+  .toasts { position: fixed; bottom: calc(20px + env(safe-area-inset-bottom)); left: 16px; right: 16px; display: grid; gap: 8px; z-index: 60; justify-items: center; pointer-events: none; }
+  .toast { max-width: 420px; background: var(--text); color: var(--bg); padding: 10px 18px; border-radius: 20px; font-size: 13px; font-weight: 520; line-height: 1.45; text-align: center; text-wrap: balance; box-shadow: var(--shadow-lg); animation: pop .2s ease-out; pointer-events: auto; }
   .toast.error { background: var(--neg); color: #fff; }
   .toast-act { margin-left: 10px; border: 0; padding: 3px 11px; border-radius: 999px; background: color-mix(in srgb, var(--bg) 18%, transparent); color: inherit; font: inherit; font-weight: 650; cursor: pointer; }
   .foot { color: var(--muted); font-size: 12px; text-align: center; padding: 36px 20px calc(44px + env(safe-area-inset-bottom)); }
@@ -2474,7 +2474,7 @@ document.addEventListener('change', (e) => {
       state.health.cats = [['Heart', 'heart'], ['Blood', 'drop'], ['Body', 'body']].map(([name, icon]) => ({ id: uid(), name, icon }));
     }
     persist();
-    toast(e.target.checked ? 'Health page is on. Add your check-ups and workout there.' : 'Health page is hidden. Your data is kept.');
+    toast(e.target.checked ? 'Health page is on. Log check-ups and workouts.' : 'Health page is hidden. Your data is kept.');
   }
 });
 $('#currencySelect').addEventListener('change', (e) => { state.settings.currency = e.target.value; fmtCache = {}; persist(); toast(`Currency set to ${e.target.value}`); });
