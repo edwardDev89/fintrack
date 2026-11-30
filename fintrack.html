@@ -1333,9 +1333,9 @@ function expenseGroups() {
   const once = m.expenses.map((e, i) => ({ list: 'expenses', id: e.id, title: e.label || catName(e.categoryId), cat: catName(e.categoryId), amount: e.amount, _i: i }));
   const inst = activeInstallments(ui.month).map(({ p, s }) => ({ list: 'installments', id: p.id, title: p.name, cat: catName(p.categoryId), amount: p.monthly, p, s, _i: state.installments.indexOf(p) }));
   const daily = t.dailyCount ? [{ daily: true, title: MISC_LABEL, cat: 'Daily spending', amount: t.daily, count: t.dailyCount }] : [];
-  return [['once', 'One-time', once], ['inst', 'Installments', inst], ['daily', 'Daily', daily]];
+  return [['once', 'Commitments', once], ['inst', 'Installments', inst], ['daily', 'Daily', daily]];
 }
-const GROUP_KICKER = { once: 'One-time', inst: 'Installment', daily: 'Daily' };
+const GROUP_KICKER = { once: 'Commitment', inst: 'Installment', daily: 'Daily' };
 
 function expenseRow(x, q, kicker) {
   if (x.daily) {
@@ -1354,7 +1354,7 @@ function expenseRow(x, q, kicker) {
   return row(x.list, x.id, '', sub, esc(money(x.amount)), { titleHtml: hl(x.title, q), kicker });
 }
 
-// Grouped (One-time · Installments · Daily), in the chosen sort order inside each group. A group with one
+// Grouped (Commitments · Installments · Daily), in the chosen sort order inside each group. A group with one
 // item is shown as a single row with a small type label; groups can be collapsed unless searching.
 function expenseListHtml() {
   const q = (ui.expQ || '').trim();
@@ -1538,7 +1538,7 @@ function closeModal() {
 
 function openForm({ title, fields, submitLabel = 'Save', onSubmit, after }) {
   const sym = esc(currencySymbol());
-  // A 'segment' field (e.g. One-time / Installment) shows only the fields whose `when` matches its value.
+  // A 'segment' field (e.g. Commitment / Installment) shows only the fields whose `when` matches its value.
   const seg = fields.find((f) => f.type === 'segment');
   const showing = (f) => !f.when || !seg || f.when === seg.value;
   const body = fields.map((f) => {
@@ -1732,14 +1732,14 @@ function instToast(p, msg) {
   return msg + (monthDiff(p.start, ui.month) < 0 ? ` · starts ${monthLabel(p.start)}` : ` · finished ${monthLabel(s.end)}`);
 }
 
-// One form for both kinds of spending: a one-time expense (this month) or an installment plan (repeats monthly).
+// One form for both kinds of spending: a commitment (a regular expense for this month) or an installment plan (repeats monthly).
 function addExpense() {
   openForm({
     title: 'Add expense',
     submitLabel: 'Add expense',
     fields: [
       { name: 'kind', label: 'Type', type: 'segment', value: 'once',
-        options: [{ value: 'once', label: 'One-time' }, { value: 'installment', label: 'Installment' }],
+        options: [{ value: 'once', label: 'Commitment' }, { value: 'installment', label: 'Installment' }],
         onChange: (k, form) => { $('button[type=submit]', form).textContent = k === 'installment' ? 'Add installment' : 'Add expense'; } },
       { name: 'instNote', type: 'note', when: 'installment', label: 'Set it up once. It appears in your expenses every month (e.g. 3/12) until the last payment.' },
       categoryField(),
