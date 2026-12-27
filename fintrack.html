@@ -184,11 +184,16 @@
   .stat-go { margin-left: auto; display: inline-flex; align-items: center; gap: 1px; padding: 2px 6px 2px 9px; margin-right: -6px; border-radius: 999px; color: var(--text-2); font-size: 12px; font-weight: 600; text-decoration: none; transition: background-color .15s; }
   .stat-go:hover { background: var(--surface-2); }
   .stat-go svg.i { width: 14px; height: 14px; }
-  .stat-eye { margin-left: auto; width: 28px; height: 28px; color: var(--muted); }
-  .stat-eye svg.i { width: 15px; height: 15px; }
-  .stat-eye + .stat-go { margin-left: 2px; }
-  .stat.masked .stat-eye { color: var(--text-2); }
-  .mask { letter-spacing: .12em; }
+  button.stat-go { border: 0; background: transparent; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+  .stats > .stat.goals-card { flex-basis: 100%; }
+  .goals-card .stat-sub { margin: 6px 0 2px; }
+  .goals-card .bar { margin: 8px 0 4px; }
+  .backup-banner { display: flex; align-items: center; gap: 10px; padding: 10px 10px 10px 14px; margin: 0 0 14px; border-radius: 14px; background: var(--surface); border: 1px solid var(--border); font-size: 13px; font-weight: 560; }
+  .backup-banner > svg.i { width: 18px; height: 18px; color: var(--muted); flex: none; }
+  .backup-banner .bb-text { flex: 1; min-width: 0; }
+  .backup-banner .bb-text small { display: block; color: var(--muted); font-size: 12px; font-weight: 450; }
+  .backup-banner .btn { height: 32px; padding: 0 12px; font-size: 12.5px; }
+  .backup-banner .bb-later { background: transparent; border: 0; color: var(--muted); padding: 0 6px; }
 
   /* Sort menu (⇅) next to a list's Add button. */
   .sort-wrap { position: relative; display: inline-flex; }
@@ -385,6 +390,11 @@
   .hgroup .list .row:first-child { border-top: 0; }
   .h-st { font-size: 11.5px; font-weight: 650; } .h-st.ok { color: var(--pos); } .h-st.out, .h-out { color: var(--warn); }
   .h-unit { color: var(--muted); font-weight: 500; font-size: 12px; }
+  .h-ico { width: 32px; height: 32px; flex: none; display: grid; place-items: center; border-radius: 10px; background: var(--surface-2); color: var(--text-2); }
+  .h-ico svg.i { width: 17px; height: 17px; }
+  .upd-old { color: var(--warn); }
+  .more-link { display: flex; justify-content: flex-end; margin-top: 6px; font-size: 12.5px; }
+  .daily-sec { scroll-margin-top: 80px; padding-bottom: 8px; margin-bottom: 18px; border-bottom: 1px solid var(--border); }
   .h-detail { list-style: none; padding: 2px 4px 12px 14px; }
   .h-detail .row { padding: 8px 4px; }
   .h-spark { display: block; width: 100%; height: auto; max-height: 110px; margin: 2px 0 6px; }
@@ -504,15 +514,15 @@
       <button class="icon-btn" id="prevMonth" data-action="prev-month" data-icon="left" aria-label="Previous month" title="Previous month"></button>
       <select class="month-select" id="monthSelect" aria-label="Select month"></select>
       <button class="icon-btn" id="nextMonth" data-action="next-month" data-icon="right" aria-label="Next month" title="Next month"></button>
-      <button class="btn btn-soft" data-action="add-month" data-icon="plus" title="Add a month"><span class="hide-sm">Month</span></button>
     </div>
+    <button class="icon-btn" id="privacyToggle" data-action="privacy" hidden></button>
     <button class="icon-btn" id="themeToggle" data-action="theme" aria-label="Toggle theme" title="Toggle light / dark"></button>
     <div class="menu-wrap">
       <button class="icon-btn" id="menuBtn" data-action="menu" data-icon="more" aria-label="Menu" aria-haspopup="true" aria-expanded="false"></button>
       <div class="menu" id="menu" role="menu" hidden>
         <label class="mi-field">Currency<select id="currencySelect"></select></label>
         <button class="mi" data-action="edit-name" data-icon="user" role="menuitem">Your name</button>
-        <label class="mi mi-switch" title="Adds a Daily page for small everyday spending (coffee, lunch, parking). It counts as Miscellaneous in Monthly.">
+        <label class="mi mi-switch" title="Adds a Daily spending section at the top of Monthly for small everyday spending (coffee, lunch, parking).">
           <span data-icon="cup"></span><span class="mi-text">Track daily expenses</span>
           <input type="checkbox" class="switch sm" id="dailyToggle" role="switch" aria-label="Track daily expenses">
         </label>
@@ -525,6 +535,7 @@
         <button class="mi" data-action="import" data-icon="upload" role="menuitem">Import backup</button>
         <button class="mi" data-action="demo" data-icon="sparkles" role="menuitem">Load demo data</button>
         <hr>
+        <button class="mi" data-action="add-month" data-icon="plus" role="menuitem" id="addMonthItem">Add a month</button>
         <button class="mi danger" data-action="delete-month" data-icon="trash" role="menuitem" id="deleteMonthItem">Delete this month</button>
         <button class="mi danger" data-action="reset" data-icon="reset" role="menuitem">Reset everything</button>
       </div>
@@ -557,6 +568,7 @@
         <p class="greeting" id="greeting"></p>
         <p class="insight" id="insight"></p>
       </div>
+      <div class="backup-banner" id="backupBanner" role="status" hidden></div>
       <div class="stats" id="summary"></div>
     </div>
     <div class="card editor" id="editor" hidden>
@@ -602,23 +614,27 @@ const SERIES = [
   { key: 'portfolio', name: 'Portfolio', color: '--c2' },
   { key: 'debt', name: 'Debt', color: '--c3' }
 ];
-// Pages in nav order: [id, label, icon, panel]. The id is also the link (#monthly). Daily only shows when daily tracking is on.
+// Pages in nav order: [id, label, icon, panel]. The id is also the link (#monthly). Health only shows when it's turned on.
 const PAGES = [
   ['home', 'Home', 'home', null], ['portfolio', 'Portfolio', 'growth', 'portfolio'], ['monthly', 'Monthly', 'receipt', 'expenses'],
-  ['daily', 'Daily', 'cup', 'daily'], ['health', 'Health', 'activity', 'health'], ['goals', 'Goals', 'target', 'wishlist']
+  ['health', 'Health', 'activity', 'health']
 ];
+// Old links to merged pages: Daily now sits in Monthly, Goals is a card on Home.
+const PAGE_ALIAS = { daily: 'monthly', goals: 'home' };
+const GOALS_SHOWN = 3;
+const DAILY_DAYS_SHOWN = 2;
 const DATE_RE = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
 const GOAL_KINDS = { do: 'Year goal', buy: 'Spend goal' };
 const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
 const NEW_OPTION = '__new__';
-const CARD_KEYS = ['net', 'port', 'debt'];
+const CARD_KEYS = ['net', 'port', 'debt', 'goals'];
 // Sort choices per list. "custom" keeps the order you set by press-and-hold dragging.
 const SORT_OPTS = {
-  list: [['custom', 'Custom', 'drag to arrange'], ['big', 'Biggest first'], ['small', 'Smallest first'], ['az', 'A–Z'], ['cat', 'By category'], ['recent', 'Recently added']],
-  daily: [['new', 'Newest day first'], ['old', 'Oldest day first'], ['big', 'Biggest first', 'within each day'], ['custom', 'Custom', 'drag to arrange']]
+  list: [['big', 'Biggest first'], ['az', 'A–Z'], ['custom', 'Custom', 'drag to arrange']],
+  daily: [['new', 'Newest first'], ['big', 'Biggest first', 'within each day']]
 };
 const DEFAULT_SORT = { expenses: 'big', assets: 'big', debts: 'big', daily: 'new' };
-const sortOpts = (key) => (key === 'daily' ? SORT_OPTS.daily : SORT_OPTS.list.map((o) => (o[0] === 'cat' && key !== 'expenses' ? ['cat', 'By type'] : o)));
+const sortOpts = (key) => (key === 'daily' ? SORT_OPTS.daily : SORT_OPTS.list);
 const TREND_MIN_MONTHS = 3;
 const DAILY_LABEL = 'Daily expense';
 const MISC_LABEL = 'Miscellaneous';
@@ -690,13 +706,13 @@ const monthDiff = (a, b) => { const [ay, am] = a.split('-').map(Number), [by, bm
 function defaultState() {
   return {
     version: 2,
-    settings: { currency: 'MYR', theme: document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light', hidden: [], name: '', daily: false, health: false, open: [], collapsed: [], order: CARD_KEYS.slice(), sort: { ...DEFAULT_SORT }, masked: [] },
+    settings: { currency: 'MYR', theme: document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light', hidden: [], name: '', daily: false, health: false, open: [], collapsed: [], order: CARD_KEYS.slice(), sort: { ...DEFAULT_SORT }, privacy: false },
     categories: DEFAULT_CATEGORIES.map((name) => ({ id: uid(), name })),
     portfolioGoal: 0,
     installments: [],
     daily: [],
     wishlist: {},
-    health: { cats: [], items: [], entries: [] },
+    health: { items: [], entries: [] },
     workout: { sets: [], exercises: [] },
     months: {}
   };
@@ -726,7 +742,7 @@ function normalize(d) {
   out.settings.order = order.concat(CARD_KEYS.filter((k) => !order.includes(k)));
   const so = s.sort && typeof s.sort === 'object' ? s.sort : {};
   for (const k of Object.keys(DEFAULT_SORT)) if (sortOpts(k).some((o) => o[0] === so[k])) out.settings.sort[k] = so[k];
-  out.settings.masked = Array.isArray(s.masked) ? s.masked.filter((x) => CARD_KEYS.includes(x)) : [];
+  out.settings.privacy = s.privacy === true;
   if (Array.isArray(d.categories)) out.categories = objs(d.categories).map((c) => ({ id: id(c.id), name: str(c.name, 'Unnamed') }));
   out.portfolioGoal = num(d.portfolioGoal);
   out.daily = objs(d.daily).filter((e) => DATE_RE.test(e.date))
@@ -741,9 +757,12 @@ function normalize(d) {
   const optNum = (v) => (v == null || v === '' || !Number.isFinite(Number(v)) ? null : Math.round(Number(v) * 100) / 100);
   const int = (v, lo, hi, def) => { const n = Math.round(Number(v)); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : def; };
   const hs = d.health && typeof d.health === 'object' ? d.health : {};
-  out.health.cats = objs(hs.cats).map((c) => ({ id: id(c.id), name: str(c.name, 'Category').slice(0, 40), icon: HICONS[c.icon] ? c.icon : 'activity' }));
-  const catIds = new Set(out.health.cats.map((c) => c.id));
-  out.health.items = objs(hs.items).map((i) => ({ id: id(i.id), catId: catIds.has(i.catId) ? i.catId : '', name: str(i.name, 'Item').slice(0, 60), unit: str(i.unit).slice(0, 20), min: optNum(i.min), max: optNum(i.max) }));
+  // Older backups grouped items into categories; each item now takes its category's icon.
+  const catIcon = new Map(objs(hs.cats).map((c) => [c.id, c.icon]));
+  out.health.items = objs(hs.items).map((i) => {
+    const icon = [i.icon, catIcon.get(i.catId)].find((k) => HICONS[k]) || 'activity';
+    return { id: id(i.id), name: str(i.name, 'Item').slice(0, 60), icon, unit: str(i.unit).slice(0, 20), min: optNum(i.min), max: optNum(i.max) };
+  });
   const itemIds = new Set(out.health.items.map((i) => i.id));
   out.health.entries = objs(hs.entries).filter((e) => itemIds.has(e.itemId) && DATE_RE.test(e.date) && optNum(e.value) != null)
     .map((e) => ({ id: id(e.id), itemId: e.itemId, date: e.date, value: optNum(e.value) }));
@@ -766,7 +785,8 @@ function normalize(d) {
     if (!MONTH_RE.test(k) || !m || typeof m !== 'object') continue;
     out.months[k] = {
       income: num(m.income),
-      assets: objs(m.assets).map((a) => ({ id: id(a.id), name: str(a.name, 'Asset'), type: str(a.type, 'Other'), value: num(a.value) })),
+      assets: objs(m.assets).map((a) => ({ id: id(a.id), name: str(a.name, 'Asset'), type: str(a.type, 'Other'), value: num(a.value),
+        ...(Number(a.updatedAt) > 0 ? { updatedAt: Math.round(Number(a.updatedAt)) } : {}) })),
       expenses: objs(m.expenses).map((e) => ({ id: id(e.id), categoryId: str(e.categoryId), label: str(e.label), amount: num(e.amount) })),
       debts: objs(m.debts).map((x) => ({ id: id(x.id), name: str(x.name, 'Debt'), type: str(x.type, 'Other'), balance: num(x.balance), monthlyPayment: num(x.monthlyPayment) })),
       carry: m.carry == null || !Number.isFinite(Number(m.carry)) ? null : Math.round(Number(m.carry) * 100) / 100
@@ -815,7 +835,9 @@ function fmt(kind) {
   }
   return fmtCache[key];
 }
+// With the header eye switched on, every amount shows as "RM ••••".
 const money = (v, compact = false) => {
+  if (state.settings.privacy) return `${currencySymbol()} ••••`;
   v = Number(v) || 0;
   if (compact && Math.abs(v) >= 10000) return fmt('compact').format(v);
   const r = Math.round(v * 100) / 100;
@@ -972,7 +994,7 @@ function lineChart(el, keys, series, selected, onHover) {
     g.setAttribute('x1', X(i)); g.setAttribute('x2', X(i));
     $$('circle', hov).forEach((c, j) => { c.setAttribute('cx', X(i)); c.setAttribute('cy', Y(vis[j].values[i])); });
     tip.innerHTML = `<div class="tt-title">${esc(monthLabel(keys[i], { month: 'long', year: 'numeric' }))}</div>` +
-      vis.map((sr) => `<div class="tt-row"><span><i class="dot" style="background:${sr.color}"></i>${esc(sr.name)}</span><b>${el.closest('.stat.masked') ? '••••••' : esc(money(sr.values[i]))}</b></div>`).join('');
+      vis.map((sr) => `<div class="tt-row"><span><i class="dot" style="background:${sr.color}"></i>${esc(sr.name)}</span><b>${esc(money(sr.values[i]))}</b></div>`).join('');
     tip.hidden = false;
     const r = svg.getBoundingClientRect();
     const px = (X(i) * r.width) / W;
@@ -1006,9 +1028,7 @@ function breakdown(el, items, totalLabel, emptyMsg, showTotal = true) {
   const total = items.reduce((s, x) => s + x.value, 0);
   if (!total) { el.innerHTML = `<div class="empty-mini">${esc(emptyMsg)}</div>`; return; }
   const pct = (v) => `${((v / total) * 100).toFixed(v / total < 0.1 ? 1 : 0)}%`;
-  // Inside a Home card whose amounts are hidden, show dots instead of money.
-  const hide = !!el.closest('.stat.masked');
-  const fm = (v, compact) => (hide ? '••••••' : money(v, compact));
+  const fm = money;
   el.innerHTML = `<div class="breakdown">
     ${showTotal ? `<div class="bd-total">${esc(totalLabel)}</div><div class="bd-big">${esc(fm(total))}</div>` : ''}
     <div class="bd-stack" role="img" aria-label="${esc(totalLabel)} breakdown">${items.map((it, i) => `<i data-i="${i}" style="flex:${it.value};background:${it.color}" title="${esc(it.label)} · ${esc(fm(it.value))}"></i>`).join('')}</div>
@@ -1029,9 +1049,10 @@ function breakdown(el, items, totalLabel, emptyMsg, showTotal = true) {
 }
 
 /* ---------- Rendering ---------- */
-const pagesOn = () => PAGES.filter(([k]) => (k !== 'daily' || state.settings.daily) && (k !== 'health' || state.settings.health));
+const pagesOn = () => PAGES.filter(([k]) => k !== 'health' || state.settings.health);
+const hashPage = () => location.hash.replace(/^#\/?/, '');
 const currentPage = () => {
-  const h = location.hash.replace(/^#\/?/, '');
+  const h = PAGE_ALIAS[hashPage()] || hashPage();
   return pagesOn().some(([k]) => k === h) ? h : 'home';
 };
 // Switches page via the URL, so the browser/phone back button steps through pages.
@@ -1050,8 +1071,14 @@ function render() {
   $('#dash').hidden = !has;
   // Health readings carry their own dates, so the month picker doesn't apply there.
   $('#monthNav').hidden = !has || currentPage() === 'health';
-  $('#deleteMonthItem').hidden = !has;
+  $('#deleteMonthItem').hidden = $('#addMonthItem').hidden = !has;
   $('#themeToggle').innerHTML = state.settings.theme === 'dark' ? I.sun : I.moon;
+  const priv = state.settings.privacy, pt = $('#privacyToggle');
+  pt.hidden = !has;
+  pt.innerHTML = priv ? I.eyeOff : I.eye;
+  pt.setAttribute('aria-pressed', String(priv));
+  pt.setAttribute('aria-label', priv ? 'Show amounts' : 'Hide amounts');
+  pt.title = priv ? 'Show amounts' : 'Hide amounts';
   $('#currencySelect').value = state.settings.currency;
   $('#dailyToggle').checked = state.settings.daily;
   $('#healthToggle').checked = state.settings.health;
@@ -1059,14 +1086,17 @@ function render() {
   if (!has) return;
   renderMonthNav(keys);
   const page = currentPage();
-  // Drop a stale link (e.g. #daily after daily tracking was turned off).
-  if (location.hash && page === 'home') history.replaceState(null, '', location.pathname + location.search);
+  // Tidy the link: a stale page (e.g. #health after it was turned off) or a merged one (#daily → #monthly).
+  const wasDaily = hashPage() === 'daily';
+  if (location.hash && hashPage() !== page) history.replaceState(null, '', page === 'home' ? location.pathname + location.search : `#${page}`);
   $('#homePage').hidden = page !== 'home';
   $('#editor').hidden = page === 'home';
   if (page === 'home') {
     renderGreeting(keys);
+    renderBackupBanner();
     renderCards(keys);
   } else renderPanel(page);
+  if (wasDaily && $('#dailySection')) $('#dailySection').scrollIntoView();
 }
 
 function renderNav(has) {
@@ -1096,13 +1126,17 @@ function insights(keys) {
   if (!m.assets.length && !m.expenses.length && !m.income && !m.debts.length && !dailyIn(ui.month).length) {
     return ['Add your income, assets and expenses to see your summary here.'];
   }
+  if (t.income > 0) {
+    const saved = t.income - t.spent;
+    out.push(saved >= 0 ? `You saved ${Math.round((saved / t.income) * 100)}% of your income ${when}` : `You spent ${money(-saved, true)} more than you earned ${when}`);
+  }
   // Installments on their final payment: tell how much less there is to pay next month.
   const ending = activeInstallments(ui.month).filter(({ p: plan, s }) => s.n === plan.months);
   if (ending.length) {
     const drop = ending.reduce((n, { p: plan }) => n + plan.monthly, 0);
     out.push(`${ending.length === 1 ? `Last payment for ${ending[0].p.name}` : `${ending.length} installments end`} ${when} · ${money(drop, true)} less to pay next month 🎉`);
   }
-  if (p && !state.settings.masked.includes('net')) {
+  if (p) {
     const d = t.netWorth - p.netWorth;
     const since = monthLabel(keys[i - 1], { month: 'short' });
     if (d >= 1) out.push(`Net worth is up ${money(d, true)} since ${since} 🎉`);
@@ -1114,11 +1148,6 @@ function insights(keys) {
     else out.push(`You've spent ${Math.round(r * 100)}% of what's available ${when}, ${money(t.left, true)} leftover`);
   }
   if (t.carried >= 1 && p) out.push(`${money(t.carried, true)} carried over from ${monthLabel(keys[i - 1], { month: 'short' })}`);
-  const goals = state.wishlist[wishYear()] || [];
-  if (goals.length) {
-    const done = goals.filter((g) => g.done).length;
-    out.push(done === goals.length ? `All ${goals.length} goals for ${wishYear()} done, amazing! 🏆` : `${done} of ${goals.length} goals done for ${wishYear()}, keep going!`);
-  }
   return out;
 }
 
@@ -1165,16 +1194,15 @@ function renderCards(keys) {
   const canTrend = keys.length >= TREND_MIN_MONTHS;
   const avail = { net: canTrend, port: data.assets.length > 0, debt: data.spend.length > 0 };
   const isOpen = (k) => avail[k] && state.settings.open.includes(k);
-  // A card's eye button hides its amounts (useful when someone can see your screen).
-  const hid = (c) => state.settings.masked.includes(c);
-  const amt = (c) => (v, compact) => (hid(c) ? '<span class="mask">••••••</span>' : esc(money(v, compact)));
+  const priv = state.settings.privacy;
+  const amt = () => (v, compact) => esc(money(v, compact));
   const delta = (k, upIsGood, c) => {
     if (!p) return '<span class="muted">First month tracked</span>';
     const d = t[k] - p[k];
     if (Math.abs(d) < 0.005) return `<span class="muted">No change vs ${prevName}</span>`;
     const good = d > 0 === upIsGood;
     const pct = p[k] !== 0 ? Math.abs((d / p[k]) * 100) : 0;
-    const pc = pct >= 0.1 && !hid(c) ? ` · ${pct.toFixed(1)}%` : '';
+    const pc = pct >= 0.1 && !priv ? ` · ${pct.toFixed(1)}%` : '';
     return `<span><span class="delta ${good ? 'pos' : 'neg'}">${d > 0 ? '↑' : '↓'} ${amt(c)(Math.abs(d), true)}${pc}</span> <span class="muted">vs ${prevName}</span></span>`;
   };
   const strip = (items) => `<span class="peek" aria-hidden="true">${topItems(items).map((x) => `<i style="flex:${x.value};background:${x.color}"></i>`).join('')}</span>`;
@@ -1189,9 +1217,9 @@ function renderCards(keys) {
     </div>`;
   const goTo = { port: 'portfolio', debt: 'monthly' };
   const card = (k, cls, label, color, value, sub, foot, body, title) => `
-    <div class="card stat ${cls}${isOpen(k) ? ' open' : ''}${hid(k) ? ' masked' : ''}" data-card="${k}">
-      <div class="stat-label"><i class="dot" style="background:var(${color})"></i>${label}<button class="icon-btn sm stat-eye" data-action="mask-card" data-key="${k}" aria-pressed="${hid(k)}" aria-label="${hid(k) ? 'Show' : 'Hide'} ${label} amounts" title="${hid(k) ? 'Show' : 'Hide'} amounts">${hid(k) ? I.eyeOff : I.eye}</button>${goTo[k] ? `<a class="stat-go" href="#${goTo[k]}" data-action="go" data-page="${goTo[k]}">Open${I.right}</a>` : ''}</div>
-      <div class="stat-value" title="${hid(k) ? '' : esc(title || '')}">${value}</div>
+    <div class="card stat ${cls}${isOpen(k) ? ' open' : ''}" data-card="${k}">
+      <div class="stat-label"><i class="dot" style="background:var(${color})"></i>${label}${goTo[k] ? `<a class="stat-go" href="#${goTo[k]}" data-action="go" data-page="${goTo[k]}">Open${I.right}</a>` : ''}</div>
+      <div class="stat-value" title="${priv ? '' : esc(title || '')}">${value}</div>
       <div class="stat-sub">${sub}</div>
       ${foot}
       ${isOpen(k) ? `<div class="stat-body">${body}</div>` : ''}
@@ -1251,11 +1279,32 @@ function renderCards(keys) {
     `<span>${parts.join(' · ')}</span>${debtLine}${freeLine}${staleLine}`,
     debtFoot, '<div id="expenseDonut"></div>', money(t.debt));
 
-  const html = { net, port: portfolio, debt };
+  const html = { net, port: portfolio, debt, goals: goalsCard() };
   $('#summary').innerHTML = state.settings.order.map((k) => html[k]).join('');
   if (isOpen('net')) renderTrend(keys);
   if (isOpen('port')) breakdown($('#assetDonut'), data.assets, 'Allocation by asset type', '', false);
   if (isOpen('debt')) breakdown($('#expenseDonut'), data.spend, 'Spending this month by category', '');
+}
+
+// Goals for the year of the month being viewed, as the last Home card: progress, the first few goals and + Add.
+function goalsCard() {
+  const y = wishYear();
+  const items = (state.wishlist[y] || []).slice().sort((a, b) => a.done - b.done || (a.kind === b.kind ? 0 : a.kind === 'do' ? -1 : 1));
+  const done = items.filter((w) => w.done).length;
+  const spend = items.filter((w) => w.kind === 'buy' && w.cost > 0);
+  const sub = items.length
+    ? `<span><b>${done} of ${items.length}</b> done${spend.length ? ` · ${esc(money(sum(spend.filter((w) => w.done), 'cost')))} of ${esc(money(sum(spend, 'cost')))} spend goals` : ''}</span>`
+    : '<span>Things to do (run a half marathon) or buy (Japan trip) this year</span>';
+  const shown = ui.goalsAll ? items : items.slice(0, GOALS_SHOWN);
+  const list = !items.length ? '' : `${bar(done / items.length, 'ok')}<ul class="list">${shown.map((w) => row('wishlist', w.id, w.name, '', w.kind === 'buy' && w.cost > 0 ? esc(money(w.cost)) : '', {
+    cls: w.done ? 'done' : '',
+    lead: `<button class="check-btn" data-action="toggle-wish" data-id="${esc(w.id)}" aria-label="${w.done ? 'Mark as not done' : 'Mark as done'}" aria-pressed="${w.done}">${I.check}</button>`
+  })).join('')}</ul>` +
+    (items.length > GOALS_SHOWN ? `<div class="more-link"><button class="link" data-action="goals-all">${ui.goalsAll ? 'Show less' : `Show all ${items.length}`}</button></div>` : '');
+  return `<div class="card stat goals-card" data-card="goals">
+      <div class="stat-label"><i class="dot" style="background:var(--pos)"></i>${y} goals<button class="stat-go" data-action="add" data-list="wishlist">${I.plus}Add</button></div>
+      <div class="stat-sub">${sub}</div>${list}
+    </div>`;
 }
 
 function toggleCard(k) {
@@ -1354,22 +1403,17 @@ function sortList(key, arr, get) {
   const by = {
     custom: (a, b) => idx.get(a) - idx.get(b),
     big: (a, b) => get.amount(b) - get.amount(a),
-    small: (a, b) => get.amount(a) - get.amount(b),
-    az: (a, b) => plainName(get.title(a)).localeCompare(plainName(get.title(b)), undefined, { sensitivity: 'base' }),
-    cat: (a, b) => plainName(get.cat(a)).localeCompare(plainName(get.cat(b)), undefined, { sensitivity: 'base' }) || get.amount(b) - get.amount(a),
-    recent: (a, b) => String(b.id).localeCompare(String(a.id))
+    az: (a, b) => plainName(get.title(a)).localeCompare(plainName(get.title(b)), undefined, { sensitivity: 'base' })
   }[mode] || ((a, b) => get.amount(b) - get.amount(a));
   return arr.slice().sort(by);
 }
-const ASSET_GET = { amount: (a) => a.value, title: (a) => a.name, cat: (a) => a.type };
-const DEBT_GET = { amount: (d) => d.balance, title: (d) => d.name, cat: (d) => d.type };
-const EXP_GET = { amount: (x) => x.amount, title: (x) => x.title, cat: (x) => x.cat, i: (x) => x._i };
-// Daily: days newest first (oldest first for "old"); inside a day by time added, amount or your order.
+const ASSET_GET = { amount: (a) => a.value, title: (a) => a.name };
+const DEBT_GET = { amount: (d) => d.balance, title: (d) => d.name };
+const EXP_GET = { amount: (x) => x.amount, title: (x) => x.title, i: (x) => x._i };
+// Daily: newest day first; inside a day the latest entry first, or the biggest with "Biggest first".
 function sortDaily(entries) {
-  const mode = state.settings.sort.daily;
-  const pos = new Map(state.daily.map((e, i) => [e.id, i]));
-  return entries.slice().sort((a, b) => (mode === 'old' ? a.date.localeCompare(b.date) : b.date.localeCompare(a.date)) ||
-    (mode === 'big' ? b.amount - a.amount : mode === 'custom' ? pos.get(a.id) - pos.get(b.id) : String(b.id).localeCompare(String(a.id))));
+  const big = state.settings.sort.daily === 'big';
+  return entries.slice().sort((a, b) => b.date.localeCompare(a.date) || (big ? b.amount - a.amount : String(b.id).localeCompare(String(a.id))));
 }
 // Puts the items with these ids into the given order, keeping every other item where it is.
 function reorderSubset(arr, ids) {
@@ -1384,8 +1428,7 @@ function freezeSort(key) {
     const [once, inst] = expenseGroups();
     reorderSubset(cur().expenses, sortList('expenses', once[2], EXP_GET).map((x) => x.id));
     reorderSubset(state.installments, sortList('expenses', inst[2], EXP_GET).map((x) => x.id));
-  } else if (key === 'daily') reorderSubset(state.daily, sortDaily(dailyIn(ui.month)).map((e) => e.id));
-  else reorderSubset(cur()[key], sortList(key, cur()[key], key === 'assets' ? ASSET_GET : DEBT_GET).map((x) => x.id));
+  } else reorderSubset(cur()[key], sortList(key, cur()[key], key === 'assets' ? ASSET_GET : DEBT_GET).map((x) => x.id));
 }
 const actions = (list, id) => `
   <div class="row-actions">
@@ -1426,11 +1469,12 @@ const GROUP_KICKER = { once: 'Commitment', inst: 'Installment', daily: 'Daily' }
 
 function expenseRow(x, q, kicker) {
   if (x.daily) {
-    return `<li class="row link-row" data-action="go" data-page="daily" title="Open daily expenses">
+    const on = state.settings.daily;
+    return `<li class="row${on ? ' link-row' : ''}"${on ? ' data-action="daily-jump" title="Go to daily spending"' : ''}>
       <div class="row-main">${kicker ? `<div class="row-kicker">${kicker}</div>` : ''}<div class="row-title">${hl(x.title, q)}</div>
-        <div class="row-sub"><span class="badge acc">${hl(x.cat, q)}</span><span>${x.count} entr${x.count === 1 ? 'y' : 'ies'} · tap to view</span></div></div>
+        <div class="row-sub"><span class="badge acc">${hl(x.cat, q)}</span><span>${x.count} entr${x.count === 1 ? 'y' : 'ies'}${on ? ' · tap to view' : ''}</span></div></div>
       <div class="row-value">${esc(money(x.amount))}</div>
-      <span class="icon-btn sm" aria-hidden="true">${I.right}</span>
+      ${on ? `<span class="icon-btn sm" aria-hidden="true">${I.right}</span>` : ''}
     </li>`;
   }
   let sub = `<span class="badge">${hl(x.cat, q)}</span>`;
@@ -1484,11 +1528,22 @@ function dailyListHtml() {
   });
   const meta = q ? `<div class="list-meta"><span>${entries.length} match${entries.length === 1 ? '' : 'es'} · ${esc(money(sum(entries, 'amount')))} in ${esc(monthLabel(ui.month, { month: 'short' }))}</span><button class="link" data-action="clear-search" data-target="daily">Clear</button></div>` : '';
   if (!entries.length) return meta + emptyList(`No daily expenses match “${esc(q)}”.`);
-  return meta + groups.map((g) => `
+  // Only the latest days, unless searching or "Show all days" was tapped.
+  const shown = q || ui.dailyAll ? groups : groups.slice(0, DAILY_DAYS_SHOWN);
+  const more = !q && groups.length > DAILY_DAYS_SHOWN
+    ? `<div class="more-link"><button class="link" data-action="daily-all">${ui.dailyAll ? 'Show fewer days' : `Show all ${groups.length} days`}</button></div>` : '';
+  return meta + shown.map((g) => `
     <div class="day-group">
       <div class="day-head"><span>${esc(dayLabel(g.date))}</span><span>${esc(money(sum(g.items, 'amount')))}</span></div>
-      <ul class="list"${q ? '' : ' data-sort="daily"'}>${g.items.map((e) => row('daily', e.id, '', '', esc(money(e.amount)), { titleHtml: hl(e.label, q) })).join('')}</ul>
-    </div>`).join('');
+      <ul class="list">${g.items.map((e) => row('daily', e.id, '', '', esc(money(e.amount)), { titleHtml: hl(e.label, q) })).join('')}</ul>
+    </div>`).join('') + more;
+}
+
+// "updated 3 weeks ago" for an asset, in amber once it's over a month old.
+function updatedTag(ts) {
+  const d = Math.floor((Date.now() - ts) / 864e5);
+  const when = d < 1 ? 'today' : d < 2 ? 'yesterday' : d < 14 ? `${d} days ago` : d < 60 ? `${Math.floor(d / 7)} weeks ago` : `${Math.floor(d / 30)} months ago`;
+  return `<span class="${d > 30 ? 'upd-old' : ''}">updated ${when}</span>`;
 }
 
 const PANELS = {
@@ -1511,7 +1566,7 @@ const PANELS = {
     }
     return goal + panelHead('Assets', `${items.length} asset${items.length === 1 ? '' : 's'} · ${esc(money(t.portfolio))}`, 'assets', 'Add asset', '', items.length > 1 ? 'assets' : '') +
       (items.length ? `<ul class="list" data-sort="assets">${items.map((a) => row('assets', a.id, a.name,
-        `<span class="badge">${esc(a.type)}</span>${t.portfolio > 0 ? `<span>${((a.value / t.portfolio) * 100).toFixed(1)}% of portfolio</span>` : ''}`,
+        `<span class="badge">${esc(a.type)}</span>${a.updatedAt ? updatedTag(a.updatedAt) : ''}${t.portfolio > 0 ? `<span>${((a.value / t.portfolio) * 100).toFixed(1)}% of portfolio</span>` : ''}`,
         esc(money(a.value)))).join('')}</ul>`
         : emptyList('No assets yet. Add cash, savings accounts, stocks, crypto, EPF and more.'));
   },
@@ -1532,7 +1587,11 @@ const PANELS = {
     const nextNote = ending.length
       ? `<br><span class="pos-accent">Next month: ${esc(money(ending.reduce((n, { p }) => n + p.monthly, 0)))} less</span> · final payment${ending.length === 1 ? '' : 's'} for ${ending.map(({ p }) => esc(p.name)).join(', ')}`
       : '';
-    const usage = t.available > 0 ? `Spent ${Math.round(r * 100)}% of ${esc(money(t.available))} available` : 'Set your income to see your leftover';
+    const saved = t.income > 0 ? t.income - t.spent : null;
+    const rate = saved == null ? ''
+      : saved >= 0 ? `<span class="pos-accent">Saved ${Math.round((saved / t.income) * 100)}% of income</span> · `
+      : `<span class="neg">Spent ${esc(money(-saved))} more than income</span> · `;
+    const usage = rate + (t.available > 0 ? `Spent ${Math.round(r * 100)}% of ${esc(money(t.available))} available` : 'Set your income to see your leftover');
     const box = `<div class="summary-box summary-4">
       <div><div class="lbl">Income</div><strong>${esc(money(t.income))}</strong></div>
       <div><div class="lbl">Carried over</div><strong class="${t.carried < 0 ? 'neg' : ''}">${signed(t.carried)}</strong></div>
@@ -1555,61 +1614,40 @@ const PANELS = {
       ${debts.length ? `<ul class="list" data-sort="debts">${debts.map((d) => row('debts', d.id, d.name,
         `<span class="badge">${esc(d.type)}</span>${d.monthlyPayment > 0 ? `<span>${esc(money(d.monthlyPayment))}/mo${d.balance > 0 ? ` · paid off ≈ ${esc(monthLabel(payoffMonth(d)))}` : ''}</span>` : ''}`,
         esc(money(d.balance)))).join('')}</ul>` : emptyList('No debts. Nice! Add loans or credit card balances here. Monthly repayments count as spending.')}</div>`;
-    return head + box + expenses + debtHtml;
-  },
-  daily() {
-    const t = totals(ui.month);
-    const today = todayKey();
-    const isCurrent = ui.month === currentKey();
-    const entries = dailyIn(ui.month);
-    const daysLogged = new Set(entries.map((e) => e.date)).size;
-    const todayTotal = sum(entries.filter((e) => e.date === today), 'amount');
-    const [y, mo] = ui.month.split('-').map(Number);
-    const lastDay = isCurrent ? new Date().getDate() : new Date(y, mo, 0).getDate();
-    // Average from the first day you logged something, so starting mid-month doesn't drag it down.
-    const firstDay = entries.length ? Math.min(...entries.map((e) => Number(e.date.slice(8)))) : lastDay;
-    const daysSoFar = Math.max(1, lastDay - firstDay + 1);
-    const box = `<div class="summary-box">
-      <div><div class="lbl">${isCurrent ? 'This month' : monthLabel(ui.month, { month: 'long' })}</div><strong>${esc(money(t.daily))}</strong></div>
-      <div><div class="lbl">${isCurrent ? 'Today' : 'Days logged'}</div><strong>${isCurrent ? esc(money(todayTotal)) : daysLogged}</strong></div>
-      <div><div class="lbl">Daily average</div><strong>${esc(money(Math.round((t.daily / daysSoFar) * 100) / 100))}</strong></div>
-      <div class="note">Counts as <b>${MISC_LABEL}</b> in your Monthly expenses.</div>
-    </div>`;
-    const sel = dailyDate();
-    const quick = `<div class="date-bar" id="dailyDateBar">
-        <span class="lbl">Date</span>
-        <button type="button" class="date-chip" data-action="daily-date" data-date="${today}" aria-pressed="${sel === today}">Today</button>
-        <input type="date" id="dailyDate" class="${sel !== today ? 'on' : ''}" value="${sel}" max="${today}" aria-label="Pick an earlier date">
-      </div>
-      <form class="quick-add" id="dailyForm" autocomplete="off" novalidate>
-        <input type="text" id="dailyLabel" placeholder="What was it? e.g. Lunch, Grab, Coffee" maxlength="80" aria-label="Description">
-        <div class="money-input"><span>${esc(currencySymbol())}</span><input type="number" id="dailyAmount" inputmode="decimal" step="0.01" min="0" placeholder="0.00" aria-label="Amount"></div>
-        <button type="submit" class="btn btn-primary">${I.plus}Add</button>
-      </form>
-      <p class="quick-note" id="dailyNote">${dailyNote(sel)}</p>`;
-    const search = entries.length ? searchBox('daily', ui.dailyQ, 'Search daily expenses', entries.length > 1 ? 'daily' : '') : '';
-    return panelHead('Daily expenses', '') + box + quick + search + `<div id="dailyList">${dailyListHtml()}</div>`;
-  },
-  wishlist() {
-    const y = wishYear();
-    const items = (state.wishlist[y] || []).slice().sort((a, b) => a.done - b.done || (a.kind === b.kind ? 0 : a.kind === 'do' ? -1 : 1));
-    const doneItems = items.filter((w) => w.done);
-    const spend = items.filter((w) => w.kind === 'buy' && w.cost > 0);
-    let sub = 'Things you want to do or buy this year';
-    if (items.length) {
-      sub = `${doneItems.length} of ${items.length} done`;
-      if (spend.length) sub += ` · ${esc(money(sum(spend.filter((w) => w.done), 'cost')))} of ${esc(money(sum(spend, 'cost')))} spend goals`;
-    }
-    return panelHead(`${y} goals`, sub, 'wishlist', 'Add goal') +
-      (items.length ? `${bar(doneItems.length / items.length, 'ok')}<ul class="list" style="margin-top:8px">${items.map((w) => row('wishlist', w.id, w.name,
-        `<span class="badge"${w.kind === 'buy' ? ' style="background:var(--accent-soft);color:var(--accent)"' : ''}>${GOAL_KINDS[w.kind]}</span>`,
-        w.kind === 'buy' && w.cost > 0 ? esc(money(w.cost)) : '', {
-          cls: w.done ? 'done' : '',
-          lead: `<button class="check-btn" data-action="toggle-wish" data-id="${esc(w.id)}" aria-label="${w.done ? 'Mark as not done' : 'Mark as done'}" aria-pressed="${w.done}">${I.check}</button>`
-        })).join('')}</ul>`
-        : emptyList(`No goals for ${y} yet. Add something to do (run a half marathon, learn to swim) or something to buy (Japan trip, new laptop).`));
+    return box + (state.settings.daily ? dailySection() : '') + head + expenses + debtHtml;
   }
 };
+
+// Daily spending, at the top of Monthly when daily tracking is on: month totals, quick-add and the latest days.
+function dailySection() {
+  const t = totals(ui.month);
+  const today = todayKey();
+  const isCurrent = ui.month === currentKey();
+  const entries = dailyIn(ui.month);
+  const todayTotal = sum(entries.filter((e) => e.date === today), 'amount');
+  const [y, mo] = ui.month.split('-').map(Number);
+  const lastDay = isCurrent ? new Date().getDate() : new Date(y, mo, 0).getDate();
+  // Average from the first day you logged something, so starting mid-month doesn't drag it down.
+  const firstDay = entries.length ? Math.min(...entries.map((e) => Number(e.date.slice(8)))) : lastDay;
+  const daysSoFar = Math.max(1, lastDay - firstDay + 1);
+  const bits = [`${esc(money(t.daily))} ${isCurrent ? 'this month' : `in ${esc(monthLabel(ui.month, { month: 'short' }))}`}`];
+  if (isCurrent) bits.push(`today ${esc(money(todayTotal))}`);
+  if (entries.length) bits.push(`avg ${esc(money(Math.round((t.daily / daysSoFar) * 100) / 100))}/day`);
+  const sel = dailyDate();
+  const quick = `<div class="date-bar" id="dailyDateBar">
+      <span class="lbl">Date</span>
+      <button type="button" class="date-chip" data-action="daily-date" data-date="${today}" aria-pressed="${sel === today}">Today</button>
+      <input type="date" id="dailyDate" class="${sel !== today ? 'on' : ''}" value="${sel}" max="${today}" aria-label="Pick an earlier date">
+    </div>
+    <form class="quick-add" id="dailyForm" autocomplete="off" novalidate>
+      <input type="text" id="dailyLabel" placeholder="What was it? e.g. Lunch, Grab, Coffee" maxlength="80" aria-label="Description">
+      <div class="money-input"><span>${esc(currencySymbol())}</span><input type="number" id="dailyAmount" inputmode="decimal" step="0.01" min="0" placeholder="0.00" aria-label="Amount"></div>
+      <button type="submit" class="btn btn-primary">${I.plus}Add</button>
+    </form>
+    <p class="quick-note" id="dailyNote">${dailyNote(sel)}</p>`;
+  const search = entries.length ? searchBox('daily', ui.dailyQ, 'Search daily expenses', entries.length > 1 ? 'daily' : '') : '';
+  return `<div class="section daily-sec" id="dailySection">${panelHead('Daily spending', bits.join(' · '))}${quick}${search}<div id="dailyList">${dailyListHtml()}</div></div>`;
+}
 
 /* ---------- Modal, forms & toasts ---------- */
 let lastFocus = null;
@@ -1628,7 +1666,7 @@ function closeModal() {
 }
 
 /* ---------- Health (checks & workout) ---------- */
-// Health is optional (⋮ → Track health). Checks: your own items grouped into categories with an icon,
+// Health is optional (⋮ → Track health). Checks: your own items, each with an icon,
 // logged as dated readings. Workout: sets (e.g. Set A, Set B) with exercises, sets × reps and a max weight.
 const hIco = (k) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${HICONS[k] || HICONS.activity}</svg>`;
 const fmtNum = (v) => String(Math.round(v * 100) / 100);
@@ -1668,14 +1706,10 @@ const hHeadActions = (list, id) => actions(list, id);
 function checksHtml() {
   const H = state.health;
   const all = H.entries.map((e) => e.date).sort();
-  const sub = H.items.length ? `${H.items.length} item${H.items.length === 1 ? '' : 's'}${all.length ? ` · last reading ${esc(fmtDay(all[all.length - 1], { day: 'numeric', month: 'short', year: 'numeric' }))}` : ''}` : 'Add a category, then the items you want to track';
+  const sub = H.items.length ? `${H.items.length} item${H.items.length === 1 ? '' : 's'}${all.length ? ` · last reading ${esc(fmtDay(all[all.length - 1], { day: 'numeric', month: 'short', year: 'numeric' }))}` : ''}` : 'The check-up results you want to follow';
   const head = `<div class="panel-head"><div><h3>Health checks</h3><p>${sub}</p></div><div class="chips">
-    <button class="btn btn-ghost" data-action="add" data-list="hcats">${I.plus}Category</button>
     <button class="btn btn-primary" data-action="add" data-list="hitems">${I.plus}Item</button></div></div>`;
-  if (!H.cats.length && !H.items.length) return head + emptyList('Start with a category such as <b>Heart</b> or <b>Blood</b>, pick an icon, then add items like LDL cholesterol or fasting glucose with your own target range.');
-  const groups = H.cats.map((c) => [c, H.items.filter((i) => i.catId === c.id)]);
-  const other = H.items.filter((i) => !H.cats.some((c) => c.id === i.catId));
-  if (other.length) groups.push([{ id: '', name: 'Other', icon: 'activity' }, other]);
+  if (!H.items.length) return head + emptyList('Add items like <b>LDL cholesterol</b> or <b>fasting glucose</b>, pick an icon and copy the target range from your lab report.');
   const itemRow = (it) => {
     const list = hEntries(it.id), last = list[list.length - 1], open = ui.hOpen === it.id;
     const st = last ? hStatus(it, last.value) : null;
@@ -1684,7 +1718,7 @@ function checksHtml() {
     if (last) subBits.push(`<span>${esc(fmtDay(last.date, { day: 'numeric', month: 'short', year: 'numeric' }))}</span>`);
     else subBits.push('<span>Tap to add a value</span>');
     const value = last ? `${esc(fmtNum(last.value))}${it.unit ? ` <span class="h-unit">${esc(it.unit)}</span>` : ''}` : '<span class="muted">–</span>';
-    let html = row('hitems', it.id, it.name, subBits.join(''), value, { cls: 'link-row', attrs: `data-action="h-open" aria-expanded="${open}"` });
+    let html = row('hitems', it.id, it.name, subBits.join(''), value, { cls: 'link-row', attrs: `data-action="h-open" aria-expanded="${open}"`, lead: `<span class="h-ico">${hIco(it.icon)}</span>` });
     if (open) {
       const range = hRange(it);
       html += `<li class="h-detail">${hSpark(it, list)}<div class="h-dhead">${range ? `<p class="muted h-range">${esc(range)}</p>` : ''}<button class="btn btn-ghost" data-action="h-value" data-id="${esc(it.id)}">${I.plus}Add value</button></div>
@@ -1696,10 +1730,7 @@ function checksHtml() {
     }
     return html;
   };
-  return head + groups.map(([c, items]) => `<div class="hgroup">
-      <div class="hg-head">${hIco(c.icon)}<b>${esc(c.name)}</b><span class="muted">${items.length} item${items.length === 1 ? '' : 's'}</span>${c.id ? hHeadActions('hcats', c.id) : ''}</div>
-      ${items.length ? `<ul class="list">${items.map(itemRow).join('')}</ul>` : `<p class="muted h-range">No items yet · <button class="link" data-action="add" data-list="hitems" data-cat="${esc(c.id)}">Add one</button></p>`}
-    </div>`).join('');
+  return head + `<ul class="list h-list">${H.items.map(itemRow).join('')}</ul>`;
 }
 
 function workoutHtml() {
@@ -1919,13 +1950,9 @@ const SCHEMAS = {
     { name: 'date', label: 'Date', type: 'date', required: true, value: todayKey(), hint: 'Forgot to log something? Change the date here.' }] },
   categories: { noun: 'category', fields: () => [
     { name: 'name', label: 'Category name', required: true, placeholder: 'e.g. Groceries' }] },
-  hcats: { noun: 'category', fields: () => [
-    { name: 'name', label: 'Category name', required: true, placeholder: 'e.g. Heart, Blood, Kidney' },
-    { name: 'icon', label: 'Icon', type: 'icons', value: 'heart' }] },
   hitems: { noun: 'health item', fields: () => [
     { name: 'name', label: 'Name', required: true, placeholder: 'e.g. LDL cholesterol, Fasting glucose' },
-    { name: 'catId', label: 'Category', type: 'select', required: true, options: state.health.cats.map((c) => ({ value: c.id, label: c.name })),
-      value: ui.hNewCat && state.health.cats.some((c) => c.id === ui.hNewCat) ? ui.hNewCat : (state.health.cats[0] || {}).id },
+    { name: 'icon', label: 'Icon', type: 'icons', value: 'heart' },
     { name: 'unit', label: 'Unit', placeholder: 'e.g. mmol/L, %, kg, mmHg' },
     { name: 'min', label: 'Target from', type: 'decimal', hint: 'Copy the range from your lab report or doctor. Leave empty if there is none.' },
     { name: 'max', label: 'Target up to', type: 'decimal' }] },
@@ -1945,7 +1972,6 @@ const SCHEMAS = {
 
 function getList(list) {
   if (list === 'categories') return state.categories;
-  if (list === 'hcats') return state.health.cats;
   if (list === 'hitems') return state.health.items;
   if (list === 'hentries') return state.health.entries;
   if (list === 'wsets') return state.workout.sets;
@@ -1962,7 +1988,6 @@ function editItem(list, id, after) {
   const item = id ? arr.find((x) => x.id === id) : null;
   if (id && !item) return;
   if (list === 'expenses' && !item) return addExpense();
-  if (list === 'hitems' && !item && !state.health.cats.length) { toast('Add a category first'); return editItem('hcats'); }
   if (list === 'wex' && !item && !state.workout.sets.length) { toast('Add a set first, e.g. Set A'); return editItem('wsets'); }
   const cap = schema.noun[0].toUpperCase() + schema.noun.slice(1);
   openForm({
@@ -1976,8 +2001,9 @@ function editItem(list, id, after) {
       if (list === 'daily' && !DATE_RE.test(v.date)) return 'Please pick a valid date.';
       if (list === 'hentries' && !DATE_RE.test(v.date)) return 'Please pick a valid date.';
       if (list === 'hitems' && v.min != null && v.max != null && v.min > v.max) return '“Target from” is higher than “Target up to”.';
-      if (list === 'hcats' && state.health.cats.some((c) => c !== item && c.name.toLowerCase() === v.name.toLowerCase())) return 'A category with that name already exists.';
       if (list === 'wishlist' && v.kind !== 'buy') v.cost = 0;
+      // Saving an asset (even unchanged) means you've checked its value now.
+      if (list === 'assets') v.updatedAt = Date.now();
       if (item) Object.assign(item, v); else arr.push({ id: uid(), ...v });
       if (list === 'hitems' && !item) ui.hOpen = arr[arr.length - 1].id;
       let msg = item ? `${cap} updated` : `${cap} added`;
@@ -2035,7 +2061,6 @@ function deleteItem(list, id, after) {
     : item.name || item.label || catName(item.categoryId);
   const extra = list === 'categories' ? ' Expenses and installments in this category will become “Uncategorized”.'
     : list === 'installments' ? ' It will be removed from every month, including past ones.'
-    : list === 'hcats' ? ' Its items and all their readings will be removed too.'
     : list === 'hitems' ? ' All its readings will be removed too.'
     : list === 'wsets' ? ' Its exercises will be removed too.' : '';
   confirmDialog({
@@ -2044,7 +2069,6 @@ function deleteItem(list, id, after) {
     onConfirm() {
       arr.splice(arr.indexOf(item), 1);
       const H = state.health;
-      if (list === 'hcats') { const gone = H.items.filter((i) => i.catId === id).map((i) => i.id); H.items = H.items.filter((i) => i.catId !== id); H.entries = H.entries.filter((e) => !gone.includes(e.itemId)); }
       if (list === 'hitems') H.entries = H.entries.filter((e) => e.itemId !== id);
       if (list === 'wsets') state.workout.exercises = state.workout.exercises.filter((x) => x.setId !== id);
       if (list === 'categories') {
@@ -2198,7 +2222,7 @@ function demoState() {
         { id: uid(), name: 'Local stocks', type: 'Stocks', value: r(8000 + t * 300 + v * 600) },
         { id: uid(), name: 'Bitcoin', type: 'Crypto', value: r(3500 + t * 250 + Math.sin(t * 2.1) * 1100) },
         { id: uid(), name: 'EPF', type: 'Retirement (EPF)', value: r(48000 + t * 1250) }
-      ],
+      ].map((a, j) => ({ ...a, updatedAt: Date.now() - ((N - 1 - t) * 30 + [1, 6, 9, 16, 38, 3][j]) * 864e5 })),
       debts: [
         { id: uid(), name: 'Car loan', type: 'Car loan', balance: r(42000 - t * 780), monthlyPayment: 780 },
         { id: uid(), name: 'Study loan', type: 'Study loan', balance: r(15000 - t * 200), monthlyPayment: 200 }
@@ -2245,7 +2269,7 @@ function loadDemo() {
 }
 
 /* ---------- Import / export ---------- */
-function exportData(auto) {
+function exportData() {
   const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
@@ -2256,7 +2280,8 @@ function exportData(auto) {
   a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   try { localStorage.setItem(BACKUP_KEY, String(Date.now())); } catch (e) { /* ignore */ }
-  toast(auto ? 'Weekly backup saved · finhealth-backup.json' : 'Backup downloaded');
+  toast('Backup downloaded · finhealth-backup.json');
+  renderBackupBanner();
 }
 
 function importData(file) {
@@ -2283,17 +2308,26 @@ function resetAll() {
   });
 }
 
-/* ---------- Weekly backup & automatic months ---------- */
-// Every 7 days FinHealth exports the backup file by itself when opened (the same as ⋮ → Export backup).
+/* ---------- Backup reminder & automatic months ---------- */
+// 7 days after the last export, Home shows a small reminder with an Export button.
 // The time of the last export is kept outside the data, so it isn't part of the backup file.
 const BACKUP_KEY = 'financeDashboard.lastBackup';
 const BACKUP_DAYS = 7;
-function autoBackup() {
-  if (!monthKeys().length) return;
-  let last = 0;
-  try { last = Number(localStorage.getItem(BACKUP_KEY)) || 0; } catch (e) { return; }
-  if (Date.now() - last < BACKUP_DAYS * 864e5) return;
-  exportData(true);
+function backupDays() {
+  try {
+    let last = Number(localStorage.getItem(BACKUP_KEY)) || 0;
+    // Count from the first use, so a new user isn't asked on day one.
+    if (!last) { last = Date.now(); localStorage.setItem(BACKUP_KEY, String(last)); }
+    return Math.floor((Date.now() - last) / 864e5);
+  } catch (e) { return 0; }
+}
+function renderBackupBanner() {
+  const el = $('#backupBanner');
+  const days = monthKeys().length && !ui.backupLater ? backupDays() : 0;
+  el.hidden = days < BACKUP_DAYS;
+  if (el.hidden) return;
+  el.innerHTML = `${I.download}<div class="bb-text">Backup due<small>Last one ${days} days ago</small></div>
+    <button class="btn btn-primary" data-action="export">Export</button><button class="btn bb-later" data-action="backup-later">Later</button>`;
 }
 // Opening FinHealth in a new month creates it (and any months missed in between) by copying the
 // latest month, the same as + Month with copy. Returns true when months were added.
@@ -2372,7 +2406,7 @@ document.addEventListener('click', (e) => {
       break;
     case 'edit-name': editName(false); break;
     case 'demo': loadDemo(); break;
-    case 'export': exportData(false); break;
+    case 'export': exportData(); break;
     case 'import': $('#importFile').click(); break;
     case 'reset': resetAll(); break;
     case 'daily-date': setDailyDate(b.dataset.date); break;
@@ -2390,12 +2424,15 @@ document.addEventListener('click', (e) => {
       if (v === 'custom') toast('Press and hold an item, then drag it to move it');
       break;
     }
-    case 'mask-card': {
-      const k = b.dataset.key, mk = state.settings.masked;
-      state.settings.masked = mk.includes(k) ? mk.filter((x) => x !== k) : mk.concat(k);
-      save(); renderGreeting(keys); renderCards(keys);
+    case 'privacy':
+      state.settings.privacy = !state.settings.privacy;
+      persist();
+      toast(state.settings.privacy ? 'Amounts hidden' : 'Amounts shown');
       break;
-    }
+    case 'goals-all': ui.goalsAll = !ui.goalsAll; renderCards(keys); break;
+    case 'daily-all': ui.dailyAll = !ui.dailyAll; $('#dailyList').innerHTML = dailyListHtml(); break;
+    case 'daily-jump': $('#dailySection').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }); break;
+    case 'backup-later': ui.backupLater = true; renderBackupBanner(); break;
     case 'toggle-card': toggleCard(b.dataset.key); break;
     case 'toggle-group': {
       const k = b.dataset.key, c = state.settings.collapsed;
@@ -2425,7 +2462,7 @@ document.addEventListener('click', (e) => {
       save(); renderTrend();
       break;
     }
-    case 'add': ui.hNewCat = b.dataset.cat; ui.hNewSet = b.dataset.set; editItem(list); break;
+    case 'add': ui.hNewSet = b.dataset.set; editItem(list); break;
     case 'edit': editItem(list, id, list === 'categories' ? manageCategories : undefined); break;
     case 'delete': deleteItem(list, id, list === 'categories' ? manageCategories : undefined); break;
     case 'edit-income': editIncome(); break;
@@ -2465,14 +2502,10 @@ document.addEventListener('change', (e) => {
   if (e.target.id === 'dailyToggle') {
     state.settings.daily = e.target.checked;
     persist();
-    toast(e.target.checked ? 'Daily page is on. Log everyday spending there.' : 'Daily tracking is off. Your entries are kept.');
+    toast(e.target.checked ? 'Daily spending is on, at the top of Monthly.' : 'Daily tracking is off. Your entries are kept.');
   }
   if (e.target.id === 'healthToggle') {
     state.settings.health = e.target.checked;
-    // Start with three empty categories the first time.
-    if (e.target.checked && !state.health.cats.length && !state.health.items.length) {
-      state.health.cats = [['Heart', 'heart'], ['Blood', 'drop'], ['Body', 'body']].map(([name, icon]) => ({ id: uid(), name, icon }));
-    }
     persist();
     toast(e.target.checked ? 'Health page is on. Log check-ups and workouts.' : 'Health page is hidden. Your data is kept.');
   }
@@ -2602,7 +2635,7 @@ sortable($('#tabPanel'), {
     const ids = rows.map((r) => r.dataset.id);
     const was = state.settings.sort[key];
     freezeSort(key);
-    const arr = kind === 'installments' ? state.installments : kind === 'daily' ? state.daily : cur()[kind];
+    const arr = kind === 'installments' ? state.installments : cur()[kind];
     reorderSubset(arr, ids);
     state.settings.sort[key] = 'custom';
     save();
@@ -2637,12 +2670,11 @@ $('#currencySelect').innerHTML = CURRENCIES.map(([c, , n]) => `<option value="${
 applyTheme();
 autoFillMonths();
 render();
-setTimeout(autoBackup, 1500);
-// When the app comes back to the front: start a new month if the month changed, and run the weekly backup if due.
+// When the app comes back to the front: start a new month if the month changed, and check whether a backup is due.
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) return;
   if (autoFillMonths()) render();
-  setTimeout(autoBackup, 800);
+  else renderBackupBanner();
 });
 
 // Offline + "Add to Home Screen" support (needs http/https hosting; ignored for local files).
