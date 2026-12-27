@@ -316,6 +316,8 @@
   .row-sub { color: var(--muted); font-size: 12.5px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 2px; }
   .row-value { font-weight: 600; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
   .row-value small { display: block; font-weight: 500; color: var(--muted); font-size: 12px; }
+  .row-value small.gain { font-weight: 600; font-size: 11.5px; margin-top: 1px; }
+  .row-value small.gain.pos { color: var(--pos); } .row-value small.gain.neg { color: var(--neg); }
   .row-actions { display: flex; gap: 2px; opacity: 0; transition: opacity .15s; }
   .row:hover .row-actions, .row:focus-within .row-actions { opacity: 1; }
   @media (hover: none) { .row-actions { opacity: 1; } }
@@ -522,7 +524,7 @@
       <div class="menu" id="menu" role="menu" hidden>
         <label class="mi-field">Currency<select id="currencySelect"></select></label>
         <button class="mi" data-action="edit-name" data-icon="user" role="menuitem">Your name</button>
-        <label class="mi mi-switch" title="Adds a Daily spending section at the top of Monthly for small everyday spending (coffee, lunch, parking).">
+        <label class="mi mi-switch" title="Adds a Daily spending section at the top of Budget for small everyday spending (coffee, lunch, parking).">
           <span data-icon="cup"></span><span class="mi-text">Track daily expenses</span>
           <input type="checkbox" class="switch sm" id="dailyToggle" role="switch" aria-label="Track daily expenses">
         </label>
@@ -614,13 +616,13 @@ const SERIES = [
   { key: 'portfolio', name: 'Portfolio', color: '--c2' },
   { key: 'debt', name: 'Debt', color: '--c3' }
 ];
-// Pages in nav order: [id, label, icon, panel]. The id is also the link (#monthly). Health only shows when it's turned on.
+// Pages in nav order: [id, label, icon, panel]. The id is also the link (#budget). Health only shows when it's turned on.
 const PAGES = [
-  ['home', 'Home', 'home', null], ['portfolio', 'Portfolio', 'growth', 'portfolio'], ['monthly', 'Monthly', 'receipt', 'expenses'],
+  ['home', 'Home', 'home', null], ['portfolio', 'Portfolio', 'growth', 'portfolio'], ['budget', 'Budget', 'receipt', 'expenses'],
   ['health', 'Health', 'activity', 'health']
 ];
-// Old links to merged pages: Daily now sits in Monthly, Goals is a card on Home.
-const PAGE_ALIAS = { daily: 'monthly', goals: 'home' };
+// Old links: Monthly was renamed Budget, Daily now sits in Budget, Goals is a card on Home.
+const PAGE_ALIAS = { monthly: 'budget', daily: 'budget', goals: 'home' };
 const GOALS_SHOWN = 3;
 const DAILY_DAYS_SHOWN = 2;
 const DATE_RE = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
@@ -786,6 +788,7 @@ function normalize(d) {
     out.months[k] = {
       income: num(m.income),
       assets: objs(m.assets).map((a) => ({ id: id(a.id), name: str(a.name, 'Asset'), type: str(a.type, 'Other'), value: num(a.value),
+        ...(num(a.capital) > 0 ? { capital: num(a.capital) } : {}),
         ...(Number(a.updatedAt) > 0 ? { updatedAt: Math.round(Number(a.updatedAt)) } : {}) })),
       expenses: objs(m.expenses).map((e) => ({ id: id(e.id), categoryId: str(e.categoryId), label: str(e.label), amount: num(e.amount) })),
       debts: objs(m.debts).map((x) => ({ id: id(x.id), name: str(x.name, 'Debt'), type: str(x.type, 'Other'), balance: num(x.balance), monthlyPayment: num(x.monthlyPayment) })),
@@ -1086,7 +1089,7 @@ function render() {
   if (!has) return;
   renderMonthNav(keys);
   const page = currentPage();
-  // Tidy the link: a stale page (e.g. #health after it was turned off) or a merged one (#daily → #monthly).
+  // Tidy the link: a stale page (e.g. #health after it was turned off) or an old one (#daily → #budget).
   const wasDaily = hashPage() === 'daily';
   if (location.hash && hashPage() !== page) history.replaceState(null, '', page === 'home' ? location.pathname + location.search : `#${page}`);
   $('#homePage').hidden = page !== 'home';
@@ -1215,7 +1218,7 @@ function renderCards(keys) {
     <div class="stat-foot">
       <button class="card-toggle" data-action="toggle-card" data-key="${k}" aria-expanded="${isOpen(k)}">${icon}${isOpen(k) ? hideLabel : showLabel}${I.chev}</button>${peek}
     </div>`;
-  const goTo = { port: 'portfolio', debt: 'monthly' };
+  const goTo = { port: 'portfolio', debt: 'budget' };
   const card = (k, cls, label, color, value, sub, foot, body, title) => `
     <div class="card stat ${cls}${isOpen(k) ? ' open' : ''}" data-card="${k}">
       <div class="stat-label"><i class="dot" style="background:var(${color})"></i>${label}${goTo[k] ? `<a class="stat-go" href="#${goTo[k]}" data-action="go" data-page="${goTo[k]}">Open${I.right}</a>` : ''}</div>
@@ -1250,7 +1253,9 @@ function renderCards(keys) {
     goalLine = `<span><button class="link" data-action="edit-goal">Set a goal</button> for your total portfolio</span>`;
   }
   const portFoot = avail.port ? toggle('port', I.bars, 'Show allocation', 'Hide allocation', strip(data.assets)) : '';
-  const portfolio = card('port', '', 'Portfolio', '--c2', P(t.portfolio), `${goalLine}${delta('portfolio', true, 'port')}`,
+  const cs = capitalStats(cur().assets);
+  const capLine = cs ? `<span><span class="delta ${cs.gain < 0 ? 'neg' : 'pos'}">${esc(gainText(cs.gain, cs.pct, true))}</span> <span class="muted">on ${P(cs.cap, true)} invested</span></span>` : '';
+  const portfolio = card('port', '', 'Portfolio', '--c2', P(t.portfolio), `${goalLine}${capLine}${delta('portfolio', true, 'port')}`,
     portFoot, '<div id="assetDonut"></div>', money(t.portfolio));
 
   const debtFoot = avail.debt ? toggle('debt', I.bars, 'Spending breakdown', 'Hide spending', strip(data.spend)) : '';
@@ -1448,7 +1453,7 @@ function hl(s, q) {
   const i = q ? s.toLowerCase().indexOf(q.toLowerCase()) : -1;
   return i < 0 ? esc(s) : `${esc(s.slice(0, i))}<mark>${esc(s.slice(i, i + q.length))}</mark>${esc(s.slice(i + q.length))}`;
 }
-// Search field, optionally with the ⇅ sort button beside it (Monthly and Daily).
+// Search field, optionally with the ⇅ sort button beside it (Budget and Daily).
 const searchBox = (target, q, placeholder, sortKey = '') => `
   <div class="search-row">
   <div class="search-box${q ? ' on' : ''}">${I.search}
@@ -1539,6 +1544,19 @@ function dailyListHtml() {
     </div>`).join('') + more;
 }
 
+// Capital put in vs value now, for the assets that have a capital set (null when none do).
+function capitalStats(assets) {
+  const inv = assets.filter((a) => a.capital > 0);
+  if (!inv.length) return null;
+  const cap = sum(inv, 'capital'), now = sum(inv, 'value');
+  return { n: inv.length, cap, now, gain: now - cap, pct: ((now - cap) / cap) * 100 };
+}
+// "+RM 3,500 · +17.5%" (or with − for a loss).
+const gainText = (gain, pct, compact) => {
+  const s = gain < 0 ? '−' : '+';
+  return `${s}${money(Math.abs(gain), compact)} · ${s}${Math.abs(pct).toFixed(1)}%`;
+};
+
 // "updated 3 weeks ago" for an asset, in amber once it's over a month old.
 function updatedTag(ts) {
   const d = Math.floor((Date.now() - ts) / 864e5);
@@ -1564,10 +1582,17 @@ const PANELS = {
         <button class="btn btn-ghost" data-action="edit-goal">${I.plus}Set goal</button></div>
         <div class="note" style="margin-top:8px">Set a target for your total portfolio, e.g. ${esc(money(200000))}, and track your progress here.</div></div>`;
     }
-    return goal + panelHead('Assets', `${items.length} asset${items.length === 1 ? '' : 's'} · ${esc(money(t.portfolio))}`, 'assets', 'Add asset', '', items.length > 1 ? 'assets' : '') +
+    const cs = capitalStats(m.assets);
+    const inv = cs ? `<div class="summary-box">
+        <div><div class="lbl">Capital</div><strong>${esc(money(cs.cap))}</strong></div>
+        <div><div class="lbl">Now</div><strong>${esc(money(cs.now))}</strong></div>
+        <div><div class="lbl">${cs.gain < 0 ? 'Loss' : 'Gain'}</div><strong class="${cs.gain < 0 ? 'neg' : 'pos'}">${cs.gain < 0 ? '−' : '+'}${esc(money(Math.abs(cs.gain)))}</strong></div>
+        <div class="note"><span class="${cs.gain < 0 ? 'neg' : 'pos'}">${cs.gain < 0 ? '−' : '+'}${Math.abs(cs.pct).toFixed(1)}%</span> on what you put in · ${cs.n} investment${cs.n === 1 ? '' : 's'} with capital</div>
+      </div>` : '';
+    return goal + inv + panelHead('Assets', `${items.length} asset${items.length === 1 ? '' : 's'} · ${esc(money(t.portfolio))}`, 'assets', 'Add asset', '', items.length > 1 ? 'assets' : '') +
       (items.length ? `<ul class="list" data-sort="assets">${items.map((a) => row('assets', a.id, a.name,
-        `<span class="badge">${esc(a.type)}</span>${a.updatedAt ? updatedTag(a.updatedAt) : ''}${t.portfolio > 0 ? `<span>${((a.value / t.portfolio) * 100).toFixed(1)}% of portfolio</span>` : ''}`,
-        esc(money(a.value)))).join('')}</ul>`
+        `<span class="badge">${esc(a.type)}</span>${a.capital > 0 ? `<span>capital ${esc(money(a.capital))}</span>` : ''}${a.updatedAt ? updatedTag(a.updatedAt) : ''}${t.portfolio > 0 ? `<span>${((a.value / t.portfolio) * 100).toFixed(1)}% of portfolio</span>` : ''}`,
+        esc(money(a.value)) + (a.capital > 0 ? `<small class="gain ${a.value < a.capital ? 'neg' : 'pos'}">${esc(gainText(a.value - a.capital, ((a.value - a.capital) / a.capital) * 100))}</small>` : ''))).join('')}</ul>`
         : emptyList('No assets yet. Add cash, savings accounts, stocks, crypto, EPF and more.'));
   },
   expenses() {
@@ -1618,7 +1643,7 @@ const PANELS = {
   }
 };
 
-// Daily spending, at the top of Monthly when daily tracking is on: month totals, quick-add and the latest days.
+// Daily spending, at the top of Budget when daily tracking is on: month totals, quick-add and the latest days.
 function dailySection() {
   const t = totals(ui.month);
   const today = todayKey();
@@ -1920,7 +1945,9 @@ const SCHEMAS = {
   assets: { noun: 'asset', fields: () => [
     { name: 'name', label: 'Name', required: true, placeholder: 'e.g. Maybank savings, VOO, Bitcoin' },
     { name: 'type', label: 'Type', type: 'select', options: ASSET_TYPES, value: 'Cash' },
-    { name: 'value', label: 'Current value', type: 'number', required: true }] },
+    { name: 'value', label: 'Current value', type: 'number', required: true },
+    { name: 'capital', label: 'Capital put in', type: 'number', emptyNull: true,
+      hint: 'The total you\'ve invested so far. Update it when you top up or withdraw. Leave empty for savings, EPF, property…' }] },
   expenses: { noun: 'expense', fields: () => [
     categoryField(),
     { name: 'label', label: 'Description', placeholder: 'e.g. Groceries, Netflix, Petrol' },
@@ -2003,7 +2030,10 @@ function editItem(list, id, after) {
       if (list === 'hitems' && v.min != null && v.max != null && v.min > v.max) return '“Target from” is higher than “Target up to”.';
       if (list === 'wishlist' && v.kind !== 'buy') v.cost = 0;
       // Saving an asset (even unchanged) means you've checked its value now.
-      if (list === 'assets') v.updatedAt = Date.now();
+      if (list === 'assets') {
+        v.updatedAt = Date.now();
+        if (!(v.capital > 0)) { delete v.capital; if (item) delete item.capital; }
+      }
       if (item) Object.assign(item, v); else arr.push({ id: uid(), ...v });
       if (list === 'hitems' && !item) ui.hOpen = arr[arr.length - 1].id;
       let msg = item ? `${cap} updated` : `${cap} added`;
@@ -2222,7 +2252,11 @@ function demoState() {
         { id: uid(), name: 'Local stocks', type: 'Stocks', value: r(8000 + t * 300 + v * 600) },
         { id: uid(), name: 'Bitcoin', type: 'Crypto', value: r(3500 + t * 250 + Math.sin(t * 2.1) * 1100) },
         { id: uid(), name: 'EPF', type: 'Retirement (EPF)', value: r(48000 + t * 1250) }
-      ].map((a, j) => ({ ...a, updatedAt: Date.now() - ((N - 1 - t) * 30 + [1, 6, 9, 16, 38, 3][j]) * 864e5 })),
+      ].map((a, j) => {
+        // Capital put in for the three investments, growing with monthly top-ups.
+        const capital = [0, 0, 12500 + t * 700, 7600 + t * 200, 3600 + t * 150, 0][j];
+        return { ...a, updatedAt: Date.now() - ((N - 1 - t) * 30 + [1, 6, 9, 16, 38, 3][j]) * 864e5, ...(capital ? { capital } : {}) };
+      }),
       debts: [
         { id: uid(), name: 'Car loan', type: 'Car loan', balance: r(42000 - t * 780), monthlyPayment: 780 },
         { id: uid(), name: 'Study loan', type: 'Study loan', balance: r(15000 - t * 200), monthlyPayment: 200 }
@@ -2448,7 +2482,7 @@ document.addEventListener('click', (e) => {
       break;
     case 'clear-search': setSearch(b.dataset.target, '', true); break;
     case 'update-loans': {
-      go('monthly');
+      go('budget');
       const sec = $('#debtsSection');
       if (sec) {
         sec.style.scrollMarginTop = '80px';
@@ -2502,7 +2536,7 @@ document.addEventListener('change', (e) => {
   if (e.target.id === 'dailyToggle') {
     state.settings.daily = e.target.checked;
     persist();
-    toast(e.target.checked ? 'Daily spending is on, at the top of Monthly.' : 'Daily tracking is off. Your entries are kept.');
+    toast(e.target.checked ? 'Daily spending is on, at the top of Budget.' : 'Daily tracking is off. Your entries are kept.');
   }
   if (e.target.id === 'healthToggle') {
     state.settings.health = e.target.checked;
