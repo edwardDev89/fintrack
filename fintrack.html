@@ -413,6 +413,31 @@
   .h-seg { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; max-width: 360px; margin-bottom: 20px; background: var(--surface-2); border-radius: 999px; }
   .h-seg button { border: 0; background: transparent; color: var(--muted); font: inherit; font-weight: 600; padding: 7px 10px; border-radius: 999px; cursor: pointer; transition: background-color .15s, color .15s; }
   .h-seg button[aria-pressed="true"] { background: var(--surface); color: var(--text); box-shadow: 0 1px 3px rgba(0, 0, 0, .1); }
+  .h-seg.three { grid-template-columns: repeat(3, 1fr); max-width: 420px; }
+  .n-today { padding: 16px; border-radius: 16px; background: var(--surface-2); margin-bottom: 18px; }
+  .n-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .n-lbl, .n-sec h4 { font-size: 11.5px; font-weight: 650; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+  .n-sec h4 { margin: 0 2px 6px; }
+  .n-pill { font-size: 11.5px; font-weight: 650; padding: 3px 9px; border-radius: 999px; background: var(--surface); color: var(--text-2); white-space: nowrap; }
+  .n-pill.cut { color: var(--neg); } .n-pill.bulk { color: var(--pos); }
+  .n-big { font-size: 32px; font-weight: 700; letter-spacing: -.03em; margin: 6px 0 2px; font-variant-numeric: tabular-nums; }
+  .n-big small { font-size: 14px; font-weight: 500; letter-spacing: 0; color: var(--muted); }
+  .n-sub { display: flex; justify-content: space-between; font-size: 12.5px; color: var(--muted); }
+  .n-sub .link { font-size: 12.5px; }
+  .n-macros { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 14px; }
+  .n-macros > div { padding: 10px; border-radius: 12px; background: var(--surface); }
+  .n-macros b { display: block; font-size: 17px; font-variant-numeric: tabular-nums; }
+  .n-macros span { font-size: 11px; color: var(--muted); }
+  .n-macros small { display: block; font-size: 10.5px; color: var(--muted); }
+  .n-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 14px; }
+  .n-btns .btn { justify-content: center; }
+  .n-btns svg.i { width: 16px; height: 16px; }
+  .n-sec { margin-bottom: 20px; }
+  .n-apply { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 8px; padding: 10px 12px; border-radius: 12px; background: var(--accent-soft); font-size: 13px; }
+  .n-apply .btn { height: 32px; padding: 0 14px; font-size: 13px; flex: none; }
+  .n-weeks .row-value { min-width: 74px; }
+  .n-weeks .row-value small { display: block; }
+  .n-weeks .row-value small.pos { color: var(--pos); }
   .hgroup + .hgroup { margin-top: 20px; }
   .hg-head { display: flex; align-items: center; gap: 9px; padding: 6px 4px 8px; border-bottom: 1px solid var(--border); font-size: 12.5px; }
   .hg-head svg.i { width: 18px; height: 18px; color: var(--text-2); }
@@ -558,7 +583,7 @@
           <span data-icon="cup"></span><span class="mi-text">Track daily expenses</span>
           <input type="checkbox" class="switch sm" id="dailyToggle" role="switch" aria-label="Track daily expenses">
         </label>
-        <label class="mi mi-switch" title="Adds a Health page for check-up results (e.g. cholesterol, blood sugar) and your workout sets.">
+        <label class="mi mi-switch" title="Adds a Health page for check-up results (e.g. cholesterol, blood sugar), your workout sets and nutrition targets.">
           <span data-icon="activity"></span><span class="mi-text">Track health</span>
           <input type="checkbox" class="switch sm" id="healthToggle" role="switch" aria-label="Track health">
         </label>
@@ -754,6 +779,7 @@ function defaultState() {
     fire: { ...FIRE_DEFAULTS },
     health: { items: [], entries: [] },
     workout: { sets: [], exercises: [] },
+    nutrition: { setup: null, tdee: null, weightId: '', food: [] },
     months: {}
   };
 }
@@ -819,6 +845,18 @@ function normalize(d) {
   out.fire = {
     age: inRange(fr.age, 16, 90, null), retireAge: inRange(fr.retireAge, 30, 90, 55), ret: inRange(fr.ret, 0, 30, 6), infl: inRange(fr.infl, 0, 30, 3),
     swr: inRange(fr.swr, 0.5, 10, 4), spend: inRange(fr.spend, 1, 1e9, null), invest: inRange(fr.invest, 0, 1e9, null), property: fr.property === true, epf: fr.epf === true
+  };
+  const nu = d.nutrition && typeof d.nutrition === 'object' ? d.nutrition : {};
+  const ns = nu.setup && typeof nu.setup === 'object' && DATE_RE.test(nu.setup.start) ? nu.setup : null;
+  out.nutrition = {
+    setup: ns ? {
+      sex: ns.sex === 'f' ? 'f' : 'm', weight: inRange(ns.weight, 20, 400, 70), bf: inRange(ns.bf, 3, 60, 20), height: inRange(ns.height, 100, 250, null),
+      goal: ['cut', 'maint', 'bulk'].includes(ns.goal) ? ns.goal : 'cut', exp: ns.exp === 'int' ? 'int' : 'beg', rate: inRange(ns.rate, 0, 2, null), start: ns.start
+    } : null,
+    tdee: inRange(nu.tdee, 800, 8000, null),
+    weightId: str(nu.weightId),
+    food: objs(nu.food).filter((f) => DATE_RE.test(f.date) && Number(f.kcal) >= 1)
+      .map((f) => ({ id: id(f.id), date: f.date, kcal: Math.min(10000, Math.round(Number(f.kcal))) }))
   };
   if (d.wishlist && typeof d.wishlist === 'object' && !Array.isArray(d.wishlist)) {
     for (const [y, items] of Object.entries(d.wishlist)) {
@@ -1945,7 +1983,7 @@ function closeModal() {
   if (lastFocus && lastFocus.focus) lastFocus.focus();
 }
 
-/* ---------- Health (checks & workout) ---------- */
+/* ---------- Health (checks, workout & nutrition) ---------- */
 // Health is optional (⋮ → Track health). Checks: your own items, each with an icon,
 // logged as dated readings. Workout: sets (e.g. Set A, Set B) with exercises, sets × reps and a max weight.
 const hIco = (k) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${HICONS[k] || HICONS.activity}</svg>`;
@@ -2031,12 +2069,285 @@ function workoutHtml() {
   }).join('');
 }
 
+/* ---------- Nutrition ---------- */
+// The adaptive method from the "nutrition spreadsheet": daily weigh-ins (shared with the Weight check)
+// and calories eaten give today's calorie and macro targets. Your burn (TDEE) starts from a lean-mass
+// formula; after a few logged weeks it is measured from what you ate and how your weight moved.
+const KCAL_KG = 7700;
+const N_GOALS = [['cut', 'Lose fat'], ['maint', 'Maintain'], ['bulk', 'Build muscle']];
+const avgOf = (a) => a.reduce((s, x) => s + x, 0) / a.length;
+const kcalFmt = (v) => Math.round(v).toLocaleString('en-US');
+const r10 = (v) => Math.round(v / 10) * 10;
+const dayAdd = (k, n) => { const [y, m, d] = k.split('-').map(Number); const t = new Date(y, m - 1, d + n); return `${t.getFullYear()}-${pad2(t.getMonth() + 1)}-${pad2(t.getDate())}`; };
+const dayDiff = (a, b) => { const u = (k) => { const [y, m, d] = k.split('-').map(Number); return Date.UTC(y, m - 1, d); }; return Math.round((u(b) - u(a)) / 864e5); };
+
+// The Checks item that holds weigh-ins: the one Nutrition made, or any item called "Weight".
+function nWeightItem(create) {
+  const H = state.health, N = state.nutrition;
+  let it = H.items.find((i) => i.id === N.weightId) || H.items.find((i) => /^(body ?)?weight$/i.test(i.name.trim()));
+  if (!it && create) { it = { id: uid(), name: 'Weight', icon: 'scale', unit: 'kg', min: null, max: null }; H.items.push(it); }
+  if (it) N.weightId = it.id;
+  return it;
+}
+function nSetWeight(date, value) {
+  const it = nWeightItem(value != null);
+  if (!it) return;
+  state.health.entries = state.health.entries.filter((e) => !(e.itemId === it.id && e.date === date));
+  if (value != null) state.health.entries.push({ id: uid(), itemId: it.id, date, value });
+}
+// US Navy body fat estimate (cm).
+function nNavy(sex, h, waist, neck, hip) {
+  if (!(h > 0 && neck > 0 && waist > neck)) return null;
+  let bf;
+  if (sex === 'f') {
+    if (!(hip > 0)) return null;
+    bf = 495 / (1.29579 - 0.35004 * Math.log10(waist + hip - neck) + 0.221 * Math.log10(h)) - 450;
+  } else bf = 86.01 * Math.log10(waist - neck) - 70.041 * Math.log10(h) + 30.3;
+  return bf >= 3 && bf <= 60 ? Math.round(bf * 10) / 10 : null;
+}
+// Suggested weekly change, as % of body weight (negative = lose). Above 20% (men) / 30% (women) body fat, cut first.
+function nPace(S) {
+  if (S.goal === 'maint') return 0;
+  const f = S.sex === 'f', bf = S.bf;
+  if (bf >= (f ? 30 : 20)) return -0.7;
+  if (S.goal === 'cut') return bf > (f ? 25 : 15) ? -0.7 : bf > (f ? 22 : 12) ? -0.5 : -0.3;
+  return f ? (S.exp === 'beg' ? 0.25 : 0.125) : (S.exp === 'beg' ? 0.375 : 0.25);
+}
+function nPlan() {
+  const N = state.nutrition, S = N.setup;
+  if (!S) return null;
+  const it = nWeightItem(false), today = todayKey();
+  const W = new Map(), K = new Map();
+  if (it) hEntries(it.id).forEach((e) => W.set(e.date, e.value));
+  N.food.forEach((f) => K.set(f.date, (K.get(f.date) || 0) + f.kcal));
+  const lastDay = [today, ...W.keys(), ...K.keys()].sort().pop();
+  const nW = Math.min(520, Math.floor(Math.max(0, dayDiff(S.start, lastDay)) / 7) + 1);
+  const weeks = [];
+  for (let i = 0; i < nW; i++) {
+    const from = dayAdd(S.start, i * 7), days = [];
+    for (let j = 0; j < 7; j++) { const d = dayAdd(from, j); days.push({ date: d, w: W.has(d) ? W.get(d) : null, k: K.has(d) ? K.get(d) : null }); }
+    // Today's calories are still being logged, so they join the averages from tomorrow.
+    const ws = days.filter((x) => x.w != null).map((x) => x.w), ks = days.filter((x) => x.k != null && x.date < today).map((x) => x.k);
+    const p = weeks[i - 1];
+    const wk = { n: i + 1, from, days, w: ws.length ? avgOf(ws) : null, nw: ws.length, k: ks.length ? avgOf(ks) : null, nk: ks.length };
+    wk.change = p && p.w != null && wk.w != null ? wk.w - p.w : null;
+    // Measured burn (finished weeks only): what you ate a day, plus the energy of the weight you lost (or minus what you gained).
+    wk.done = dayAdd(from, 6) < today;
+    wk.burn = wk.done && wk.change != null && p.nw >= 2 && wk.nw >= 2 && wk.nk >= 4 ? wk.k - (wk.change * KCAL_KG) / 7 : null;
+    weeks.push(wk);
+  }
+  const burns = weeks.filter((w) => w.burn != null).map((w) => w.burn);
+  const measured = burns.length >= 2 ? avgOf(burns.slice(-4)) : null;
+  const past = [...W].filter(([d]) => d <= today), recent = past.filter(([d]) => dayDiff(d, today) < 7).map(([, v]) => v);
+  const weight = recent.length ? avgOf(recent) : past.length ? past[past.length - 1][1] : S.weight;
+  const f = S.sex === 'f';
+  const formula = (370 + 21.6 * weight * (1 - S.bf / 100)) * (f ? 1.55 : 1.5);
+  const burn = N.tdee || formula;
+  const rate = S.rate != null ? (S.goal === 'cut' ? -S.rate : S.goal === 'bulk' ? S.rate : 0) : (nPace(S) / 100) * weight;
+  const adj = (rate * KCAL_KG) / 7, floor = f ? 1200 : 1500;
+  const target = Math.max(floor, r10(burn + adj));
+  const pm = f ? (S.bf <= 25 ? 2.2 : 1.76) : S.bf < 20 ? 2.2 : S.bf <= 25 ? 1.76 : 1.606;
+  const pr = f ? [1.76, 3.08] : S.bf < 20 ? [1.76, 2.64] : [1.606, 2.2];
+  const fatPct = f ? 0.3 : S.bf < 25 ? 0.22 : 0.25;
+  const protein = weight * pm, fat = (fatPct * target) / 9;
+  return {
+    S, W, K, weeks, measured, weight, formula, burn, rate, adj, floor, target, floored: burn + adj < floor, today,
+    pm, pRange: pr.map((m) => weight * m), fatPct, protein, fat, carbs: Math.max(0, (target - protein * 4 - fat * 9) / 4),
+    eaten: K.get(today) || 0, next: measured == null ? null : Math.max(floor, r10(r10(measured) + adj))
+  };
+}
+const nPhase = (p) => (p.rate < 0 ? 'Cut' : p.rate > 0 ? 'Lean bulk' : 'Maintain');
+const nRateText = (p) => (p.rate ? `${p.rate > 0 ? '+' : '−'}${fmtNum(Math.abs(p.rate))} kg/wk` : 'hold weight');
+
+// Weigh-ins (dots), weekly averages (line) and the goal pace (dashed), for the last 12 weeks.
+function nChart(p) {
+  const weeks = p.weeks.slice(-12), from = weeks[0].from, span = weeks.length * 7 - 1;
+  const days = [...p.W].filter(([d]) => d >= from && d <= dayAdd(from, span));
+  if (days.length < 2) return '';
+  const W = 320, H = 136, L = 30, R = 312, T = 10, B = 116;
+  const avg = weeks.filter((w) => w.w != null).map((w) => [dayDiff(from, w.from) + 3, w.w]);
+  const w0 = p.weeks[0].w != null ? p.weeks[0].w : p.S.weight, off = dayDiff(p.S.start, from) - 3;
+  const goalAt = (x) => w0 + (p.rate * (off + x)) / 7;
+  const vals = [...days.map(([, v]) => v), ...avg.map(([, v]) => v), goalAt(0), goalAt(span)];
+  let lo = Math.min(...vals), hi = Math.max(...vals);
+  const pad = Math.max(0.3, (hi - lo) * 0.12); lo -= pad; hi += pad;
+  const X = (x) => L + (x / span) * (R - L), Y = (v) => B - ((v - lo) / (hi - lo)) * (B - T);
+  let s = `<svg class="fire-chart" viewBox="0 0 ${W} ${H}" aria-hidden="true">`;
+  [hi - pad, (hi + lo) / 2, lo + pad].forEach((v) => { s += `<line x1="${L}" x2="${R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--border)"/><text x="${L - 4}" y="${Y(v) + 3}" text-anchor="end">${v.toFixed(1)}</text>`; });
+  s += `<line x1="${X(0)}" x2="${X(span)}" y1="${Y(goalAt(0))}" y2="${Y(goalAt(span))}" stroke="var(--c3)" stroke-width="1.6" stroke-dasharray="5 4"/>`;
+  s += days.map(([d, v]) => `<circle cx="${X(dayDiff(from, d))}" cy="${Y(v)}" r="1.8" fill="var(--border-strong)"/>`).join('');
+  const pts = avg.map(([x, v]) => [X(x), Y(v)]);
+  if (pts.length > 1) s += `<path d="${smoothPath(pts)}" fill="none" stroke="var(--text)" stroke-width="2.4" stroke-linecap="round"/>`;
+  if (pts.length) { const [lx, ly] = pts[pts.length - 1]; s += `<circle cx="${lx}" cy="${ly}" r="3.5" fill="var(--text)"/>`; }
+  s += `<text x="${L}" y="${H - 4}">${esc(fmtDay(from, { day: 'numeric', month: 'short' }))}</text><text x="${R}" y="${H - 4}" text-anchor="end">${esc(fmtDay(dayAdd(from, span), { day: 'numeric', month: 'short' }))}</text>`;
+  return s + '</svg>';
+}
+
+function nutritionHtml() {
+  const p = nPlan();
+  const head = (sub, btns) => `<div class="panel-head"><div><h3>Nutrition</h3><p>${sub}</p></div><div class="chips">${btns}</div></div>`;
+  if (!p) {
+    return head('Calorie and macro targets that adapt to you', `<button class="btn btn-primary" data-action="n-setup">Set up</button>`) +
+      emptyList('Log your weight each morning and the calories you eat. FinHealth works out how much to eat to <b>lose fat</b>, <b>maintain</b> or <b>build muscle</b>, then checks your real burn from your weight trend every week and fine-tunes your target.');
+  }
+  const S = p.S, k = (v) => `${kcalFmt(v)} kcal`;
+  let html = head(`${N_GOALS.find(([g]) => g === S.goal)[1]} · week ${p.weeks.length} · since ${esc(fmtDay(S.start, { day: 'numeric', month: 'short' }))}`,
+    `<button class="btn btn-ghost" data-action="n-setup">${I.edit}Edit</button><button class="btn btn-primary" data-action="n-log">${I.plus}Log</button>`);
+  const left = p.target - p.eaten, todayW = p.W.get(p.today);
+  const macro = (name, g, sub) => `<div><b>${Math.round(g)}g</b><span>${name}</span>${sub ? `<small>${sub}</small>` : ''}</div>`;
+  html += `<div class="n-today">
+      <div class="n-top"><span class="n-lbl">Today</span><span class="n-pill ${p.rate < 0 ? 'cut' : p.rate > 0 ? 'bulk' : ''}">${nPhase(p)} · ${nRateText(p)}</span></div>
+      <div class="n-big">${kcalFmt(p.target)} <small>kcal target</small></div>
+      ${bar(p.eaten / p.target, p.eaten > p.target ? 'over' : 'ok')}
+      <div class="n-sub"><button class="link" data-action="n-day" data-date="${p.today}">Eaten ${kcalFmt(p.eaten)}</button><span>${left >= 0 ? `${kcalFmt(left)} left` : `<span class="neg">${kcalFmt(-left)} over</span>`}</span></div>
+      <div class="n-macros">${macro('Protein', p.protein, `${Math.round(p.pRange[0])}–${Math.round(p.pRange[1])}g ok`)}${macro('Fat', p.fat)}${macro('Carbs', p.carbs)}</div>
+      ${S.goal === 'bulk' && p.rate < 0 ? `<p class="fire-note">At ${fmtNum(S.bf)}% body fat, cutting first works better; you'll build muscle more leanly afterwards. Set a weekly change in Edit to bulk anyway.</p>` : ''}
+      ${p.floored ? `<p class="fire-note">Your target is at the safe minimum (${kcalFmt(p.floor)} kcal). Consider a slower pace.</p>` : ''}
+      <div class="n-btns"><button class="btn btn-ghost" data-action="n-log">${hIco('scale')}${todayW != null ? `${fmtNum(todayW)} kg today` : 'Weigh in'}</button><button class="btn btn-primary" data-action="n-log" data-focus="kcal">${I.plus}Calories</button></div>
+    </div>`;
+  const N = state.nutrition;
+  let note;
+  if (p.next != null && Math.abs(p.next - p.target) >= 50) note = `<div class="n-apply"><span>New target from your logs: <b>${k(p.next)}</b> (now ${kcalFmt(p.target)})</span><button class="btn btn-primary" data-action="n-apply">Apply</button></div>`;
+  else if (p.measured == null) note = '<p class="fire-note">Your measured burn appears after 3 weeks of logs (2+ weigh-ins and 4+ days of calories each week).</p>';
+  else note = '<p class="fire-note">Your target is in line with your measured burn. Check back every 3–4 weeks.</p>';
+  html += `<div class="n-sec"><h4>Your burn (TDEE)</h4><div class="fire-lines">
+      <div class="ln"><span>Measured from your logs</span><b>${p.measured != null ? k(r10(p.measured)) : '<span class="muted">not yet</span>'}</b></div>
+      <div class="ln"><span>Starting formula</span><b>${k(r10(p.formula))}</b></div>
+      <div class="ln"><span>Target uses</span><b>${N.tdee ? `${k(N.tdee)} <button class="link" data-action="n-reset">use formula</button>` : 'formula'}</b></div>
+      <div class="ln"><span>${p.rate < 0 ? 'Daily deficit' : p.rate > 0 ? 'Daily surplus' : 'Daily change'}</span><b>${p.adj ? `${p.adj > 0 ? '+' : '−'}${k(Math.abs(p.adj))}` : '0 kcal'}</b></div>
+    </div>${note}</div>`;
+  const chart = nChart(p);
+  if (chart) {
+    html += `<div class="n-sec"><h4>Weight trend</h4>${chart}<div class="fire-legend"><span><i style="background:var(--text)"></i>Weekly average</span><span><i style="background:var(--c3)"></i>Goal pace</span><span><i style="background:var(--border-strong);width:6px;height:6px;border-radius:50%"></i>Weigh-ins</span></div></div>`;
+  }
+  const shown = p.weeks.filter((w) => w.nw || w.nk).reverse(), lastN = p.weeks.length;
+  if (shown.length) {
+    const day = (d) => esc(fmtDay(d, { day: 'numeric', month: 'short' }));
+    html += `<div class="n-sec"><h4>Weeks</h4><ul class="list n-weeks">${shown.map((w) => {
+      const open = ui.nWeek === String(w.n);
+      const ch = w.change == null ? '' : `<small class="${p.rate && (w.change < 0) === (p.rate < 0) ? 'pos' : ''}">${w.change > 0 ? '+' : w.change < 0 ? '−' : ''}${fmtNum(Math.abs(w.change))} kg</small>`;
+      let li = `<li class="row link-row" data-action="n-week" data-id="${w.n}" aria-expanded="${open}">
+          <div class="row-main"><div class="row-title">Week ${w.n}${w.n === lastN ? ' · now' : ''}</div><div class="row-sub">${day(w.from)} – ${day(dayAdd(w.from, 6))}</div></div>
+          <div class="row-value">${w.w != null ? `${fmtNum(Math.round(w.w * 10) / 10)} kg` : '–'}${ch}</div>
+          <div class="row-value">${w.k != null ? k(r10(w.k)) : '–'}<small>${w.burn != null ? `burn ${kcalFmt(r10(w.burn))}` : w.k != null ? 'avg a day' : ''}</small></div></li>`;
+      if (open) {
+        li += `<li class="h-detail"><ul class="list">${w.days.filter((x) => x.date <= p.today).reverse().map((x) =>
+          `<li class="row link-row" data-action="n-day" data-date="${x.date}"><div class="row-main"><div class="row-title">${esc(fmtDay(x.date))}</div></div>
+            <div class="row-value">${x.w != null ? `${fmtNum(x.w)} kg` : '<span class="muted">–</span>'}</div><div class="row-value">${x.k != null ? k(x.k) : '<span class="muted">–</span>'}</div></li>`).join('')}</ul></li>`;
+      }
+      return li;
+    }).join('')}</ul></div>`;
+  }
+  const fl = S.sex === 'f';
+  html += `<details class="fire-how"${ui.nHow ? ' open' : ''} data-nhow>
+      <summary>How it works</summary>
+      <dl>
+        <div><dt>Your burn (TDEE)</dt><dd>It starts from your lean mass: (370 + 21.6 × ${fmtNum(Math.round(p.weight * (1 - S.bf / 100) * 10) / 10)} kg lean) × ${fl ? '1.55' : '1.5'} ≈ <b>${k(r10(p.formula))}</b>. After 3 weeks of logs FinHealth measures it: calories you ate a day + weight lost × 7,700 kcal ÷ 7, averaged over your last 4 weeks.</dd></div>
+        <div><dt>Daily target</dt><dd>Burn ${p.adj < 0 ? '−' : '+'} ${k(Math.abs(p.adj))} for ${nRateText(p)} (1 kg of body weight ≈ 7,700 kcal). Never below ${k(p.floor)}.</dd></div>
+        <div><dt>Pace</dt><dd>Suggested from your body fat: cut 0.3–0.7% of your weight a week (slower when you're leaner), or build muscle at ${fl ? '0.125–0.25' : '0.25–0.375'}% a week (faster for beginners). Above ${fl ? 30 : 20}% body fat, cutting comes first. You can set your own pace in Edit.</dd></div>
+        <div><dt>Macros</dt><dd>Protein ${fmtNum(p.pm)} g per kg of body weight (${Math.round(p.pRange[0])}–${Math.round(p.pRange[1])} g is fine), fat ${Math.round(p.fatPct * 100)}% of calories, and carbs make up the rest.</dd></div>
+        <div><dt>Tips</dt><dd>Weigh in every morning after the toilet and before eating. Daily weight jumps around; only the weekly average matters. Don't eat back exercise calories, because your activity is already in your burn. Apply a new target every 3–4 weeks.</dd></div>
+      </dl>
+    </details>`;
+  return html;
+}
+
+function nSetup() {
+  const N = state.nutrition, S = N.setup, p = nPlan();
+  const w = p ? Math.round(p.weight * 10) / 10 : '';
+  openForm({
+    title: 'Nutrition setup',
+    submitLabel: 'Save',
+    fields: [
+      { name: 'sex', label: 'Sex', type: 'segment', value: S ? S.sex : 'm', options: [{ value: 'm', label: 'Male' }, { value: 'f', label: 'Female' }] },
+      { name: 'weight', label: 'Weight now (kg)', type: 'decimal', required: true, value: w, placeholder: 'e.g. 78' },
+      { name: 'bf', label: 'Body fat %', type: 'decimal', value: S ? S.bf : '', placeholder: 'e.g. 18', hint: 'From a smart scale or body scan. Don\'t know it? Leave it empty and fill in the measurements below to estimate it.' },
+      { name: 'height', label: 'Height (cm)', type: 'decimal', value: S && S.height ? S.height : '' },
+      { name: 'waist', label: 'Waist (cm)', type: 'decimal', hint: 'Around your belly button, relaxed.' },
+      { name: 'neck', label: 'Neck (cm)', type: 'decimal', hint: 'Just below the Adam\'s apple.' },
+      { name: 'hip', label: 'Hips (cm)', type: 'decimal', when: 'f', hint: 'At the widest point.' },
+      { name: 'goal', label: 'Goal', type: 'select', required: true, value: S ? S.goal : 'cut', options: N_GOALS.map(([value, label]) => ({ value, label })) },
+      { name: 'exp', label: 'Training experience', type: 'select', required: true, value: S ? S.exp : 'beg', options: [{ value: 'beg', label: 'Beginner (under 2 years)' }, { value: 'int', label: 'Intermediate (2+ years)' }] },
+      { name: 'rate', label: 'Change per week (kg)', type: 'decimal', value: S && S.rate != null ? S.rate : '', placeholder: 'Suggested',
+        hint: 'Leave empty for the suggested pace, worked out from your body fat.' },
+      { name: 'start', label: 'Start date', type: 'date', required: true, value: S ? S.start : todayKey(), hint: 'Weeks are counted from this day.' }],
+    onSubmit(v) {
+      if (v.weight < 20 || v.weight > 400) return 'Weight should be between 20 and 400 kg.';
+      let bf = v.bf;
+      if (bf == null) {
+        bf = nNavy(v.sex, v.height, v.waist, v.neck, v.hip);
+        if (bf == null) {
+          return v.waist || v.neck ? 'Those measurements don\'t give a body fat %. Please check them (your waist should be bigger than your neck).'
+            : `Enter your body fat %, or your height, waist${v.sex === 'f' ? ', neck and hips' : ' and neck'} to estimate it.`;
+        }
+      } else if (bf < 3 || bf > 60) return 'Body fat % should be between 3 and 60.';
+      if (v.rate != null && v.rate > 2) return 'Choose a change of up to 2 kg a week.';
+      if (!DATE_RE.test(v.start)) return 'Please pick a valid start date.';
+      const height = v.height >= 100 && v.height <= 250 ? v.height : S ? S.height : null;
+      N.setup = { sex: v.sex, weight: v.weight, bf, height, goal: v.goal, exp: v.exp, rate: v.goal === 'maint' ? null : v.rate, start: v.start };
+      if (!S || v.weight !== w) nSetWeight(todayKey(), v.weight);
+      toast(v.bf == null ? `Saved · body fat estimated at ${fmtNum(bf)}%` : S ? 'Nutrition updated' : 'Nutrition is set up');
+    }
+  });
+}
+// Quick log: today's weigh-in and/or a meal's calories (added to the day's total).
+function nLog(focus) {
+  const p = nPlan();
+  if (!p) return nSetup();
+  const t = p.today, had = p.W.has(t) ? p.W.get(t) : null;
+  const meals = state.nutrition.food.filter((f) => f.date === t).map((f) => kcalFmt(f.kcal));
+  openForm({
+    title: 'Log',
+    submitLabel: 'Save',
+    fields: [
+      { name: 'weight', label: 'Weight (kg)', type: 'decimal', value: had == null ? '' : had, placeholder: 'e.g. 76.4', hint: 'Morning, after the toilet, before eating.' },
+      { name: 'kcal', label: 'Add calories', type: 'decimal', placeholder: 'e.g. 450',
+        hint: meals.length ? `Today so far: ${kcalFmt(p.eaten)} kcal (${meals.join(' + ')}). This is added on top.` : 'Each amount you add counts towards the day\'s total.' },
+      { name: 'date', label: 'Date', type: 'date', required: true, value: t }],
+    onSubmit(v) {
+      if (!DATE_RE.test(v.date)) return 'Please pick a valid date.';
+      if (v.weight == null && v.kcal == null) return 'Enter your weight, calories or both.';
+      if (v.weight != null && (v.weight < 20 || v.weight > 400)) return 'Weight should be between 20 and 400 kg.';
+      if (v.kcal != null && (v.kcal < 1 || v.kcal > 10000)) return 'Calories should be between 1 and 10,000.';
+      const w = v.weight != null && v.weight !== had;
+      if (w) nSetWeight(v.date, v.weight);
+      if (v.kcal != null) state.nutrition.food.push({ id: uid(), date: v.date, kcal: Math.round(v.kcal) });
+      toast(w && v.kcal != null ? 'Weight and calories saved' : w ? 'Weight saved' : v.kcal != null ? `${kcalFmt(v.kcal)} kcal added` : 'Nothing changed');
+    }
+  });
+  if (focus === 'kcal') setTimeout(() => { const el = $('#f-kcal'); if (el) el.focus(); }, 60);
+}
+// Edit one day: its weigh-in and its calorie total (empty clears it).
+function nDay(date) {
+  const p = nPlan();
+  if (!p || !DATE_RE.test(date)) return;
+  const meals = state.nutrition.food.filter((f) => f.date === date);
+  openForm({
+    title: fmtDay(date, { weekday: 'long', day: 'numeric', month: 'short' }),
+    submitLabel: 'Save',
+    fields: [
+      { name: 'weight', label: 'Weight (kg)', type: 'decimal', value: p.W.has(date) ? p.W.get(date) : '' },
+      { name: 'kcal', label: 'Calories eaten (day total)', type: 'decimal', value: p.K.has(date) ? p.K.get(date) : '',
+        hint: meals.length > 1 ? `Made of ${meals.map((m) => kcalFmt(m.kcal)).join(' + ')}. Saving keeps just the total.` : 'Leave a field empty to clear it.' }],
+    onSubmit(v) {
+      if (v.weight != null && (v.weight < 20 || v.weight > 400)) return 'Weight should be between 20 and 400 kg.';
+      if (v.kcal != null && v.kcal > 20000) return 'Calories should be under 20,000.';
+      nSetWeight(date, v.weight);
+      const N = state.nutrition;
+      if (!(v.kcal === p.K.get(date) && meals.length)) {
+        N.food = N.food.filter((f) => f.date !== date);
+        if (v.kcal >= 1) N.food.push({ id: uid(), date, kcal: Math.round(v.kcal) });
+      }
+      toast('Day updated');
+    }
+  });
+}
+
 PANELS.health = () => {
-  const tab = ui.hTab === 'work' ? 'work' : 'checks';
-  return `<div class="h-seg" role="tablist" aria-label="Health sections">
-      <button type="button" role="tab" data-action="h-tab" data-tab="checks" aria-pressed="${tab === 'checks'}">Checks</button>
-      <button type="button" role="tab" data-action="h-tab" data-tab="work" aria-pressed="${tab === 'work'}">Workout</button>
-    </div>` + (tab === 'work' ? workoutHtml() : checksHtml());
+  const tab = ['work', 'food'].includes(ui.hTab) ? ui.hTab : 'checks';
+  const b = (k, name) => `<button type="button" role="tab" data-action="h-tab" data-tab="${k}" aria-pressed="${tab === k}">${name}</button>`;
+  return `<div class="h-seg three" role="tablist" aria-label="Health sections">${b('checks', 'Checks')}${b('work', 'Workout')}${b('food', 'Nutrition')}</div>` +
+    (tab === 'work' ? workoutHtml() : tab === 'food' ? nutritionHtml() : checksHtml());
 };
 
 // Logs one dated value for a single item (opened from that item's row).
@@ -2350,7 +2661,7 @@ function deleteItem(list, id, after) {
     : item.name || item.label || catName(item.categoryId);
   const extra = list === 'categories' ? ' Expenses and installments in this category will become “Uncategorized”.'
     : list === 'installments' ? ' It will be removed from every month, including past ones.'
-    : list === 'hitems' ? ' All its readings will be removed too.'
+    : list === 'hitems' ? ` All its readings will be removed too.${state.nutrition.setup && id === state.nutrition.weightId ? ' Nutrition uses these weigh-ins.' : ''}`
     : list === 'wsets' ? ' Its exercises will be removed too.' : '';
   confirmDialog({
     title: `Delete ${SCHEMAS[list].noun}?`,
@@ -2530,6 +2841,17 @@ function demoState() {
   s.portfolioGoal = 200000;
   s.notes = [{ id: uid(), label: 'Income tax no.', value: 'SG 10234567080' }, { id: uid(), label: 'EPF member no.', value: '12345678' }];
   s.fire = { ...FIRE_DEFAULTS, age: 34 };
+  // Seven weeks of weigh-ins and calories for Health → Nutrition.
+  const wItem = { id: uid(), name: 'Weight', icon: 'scale', unit: 'kg', min: null, max: null };
+  s.health.items.push(wItem);
+  const nStart = dayAdd(todayKey(), -48);
+  s.nutrition = { setup: { sex: 'm', weight: 78, bf: 16, height: 175, goal: 'cut', exp: 'beg', rate: null, start: nStart }, tdee: null, weightId: wItem.id, food: [] };
+  for (let dd = 0; dd <= 48; dd++) {
+    const date = dayAdd(nStart, dd);
+    if (dd % 4 !== 3) s.health.entries.push({ id: uid(), itemId: wItem.id, date, value: Math.round((78 - 0.07 * dd + 0.3 * Math.sin(dd * 1.7)) * 10) / 10 });
+    if (dd === 48) s.nutrition.food.push({ id: uid(), date, kcal: 420 }, { id: uid(), date, kcal: 800 });
+    else if (dd % 6 !== 5) s.nutrition.food.push({ id: uid(), date, kcal: Math.round((2050 + 140 * Math.sin(dd * 2.3)) / 10) * 10 });
+  }
   // A few small purchases per day for the last two months, up to today.
   const picks = [['Coffee', 9], ['Lunch', 15], ['Grab ride', 18], ['Parking', 4], ['Breakfast', 8], ['Snacks', 6], ['Bubble tea', 12], ['Dinner', 22]];
   const now = new Date();
@@ -2709,6 +3031,16 @@ document.addEventListener('click', (e) => {
     case 'h-tab': ui.hTab = b.dataset.tab; renderPanel('health'); break;
     case 'h-open': ui.hOpen = ui.hOpen === id ? null : id; renderPanel('health'); break;
     case 'h-value': addValue(id); break;
+    case 'n-setup': nSetup(); break;
+    case 'n-log': nLog(b.dataset.focus); break;
+    case 'n-day': nDay(b.dataset.date); break;
+    case 'n-week': ui.nWeek = ui.nWeek === id ? null : id; renderPanel('health'); break;
+    case 'n-apply': {
+      const p = nPlan();
+      if (p && p.measured != null) { state.nutrition.tdee = r10(p.measured); persist(); toast(`New target applied · ${kcalFmt(nPlan().target)} kcal`); }
+      break;
+    }
+    case 'n-reset': state.nutrition.tdee = null; persist(); toast('Back to the starting formula'); break;
     case 'sort-menu': openSortMenu(b); break;
     case 'set-sort': {
       const k = b.dataset.key, v = b.dataset.val;
@@ -2803,7 +3135,11 @@ document.addEventListener('keydown', (e) => {
   }
 }, true);
 // Remember whether "How FIRE works" is open, so tapping an age doesn't close it.
-document.addEventListener('toggle', (e) => { if (e.target.matches && e.target.matches('[data-how]')) ui.fireHow = e.target.open; }, true);
+document.addEventListener('toggle', (e) => {
+  if (!e.target.matches) return;
+  if (e.target.matches('[data-how]')) ui.fireHow = e.target.open;
+  if (e.target.matches('[data-nhow]')) ui.nHow = e.target.open;
+}, true);
 document.addEventListener('change', (e) => {
   if (e.target.id === 'dailyDate') setDailyDate(e.target.value);
   if (e.target.id === 'dailyToggle') {
@@ -2814,7 +3150,7 @@ document.addEventListener('change', (e) => {
   if (e.target.id === 'healthToggle') {
     state.settings.health = e.target.checked;
     persist();
-    toast(e.target.checked ? 'Health page is on. Log check-ups and workouts.' : 'Health page is hidden. Your data is kept.');
+    toast(e.target.checked ? 'Health page is on. Log check-ups, workouts and nutrition.' : 'Health page is hidden. Your data is kept.');
   }
 });
 $('#currencySelect').addEventListener('change', (e) => { state.settings.currency = e.target.value; fmtCache = {}; persist(); toast(`Currency set to ${e.target.value}`); });
