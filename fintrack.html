@@ -505,7 +505,7 @@
   .search-box .search-clear { visibility: hidden; }
   .search-box.on .search-clear { visibility: visible; }
   .list-meta { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 2px 4px 6px; font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
-  .xgroup, .xgroup-single { border-top: 1px solid var(--border); }
+  .xgroup { border-top: 1px solid var(--border); }
   .xgroup-head { display: flex; align-items: center; gap: 10px; width: 100%; padding: 12px 4px; border: 0; border-radius: 10px; background: transparent; color: var(--text); font: inherit; text-align: left; cursor: pointer; transition: background-color .15s; }
   button.xgroup-head:hover { background: var(--surface-2); }
   .xgroup-head svg.chev { width: 14px; height: 14px; color: var(--muted); flex: none; transition: transform .2s; }
@@ -1805,7 +1805,7 @@ function expenseGroups() {
   const daily = t.dailyCount ? dailyIn(ui.month).map((e) => ({ list: 'daily', id: e.id, title: e.label, cat: dayLabel(e.date), amount: e.amount, date: e.date })) : [];
   return [['once', 'Commitments', once], ['inst', 'Installments', inst], ['daily', 'Daily', daily]];
 }
-const GROUP_KICKER = { once: 'Commitment', inst: 'Installment', daily: 'Daily' };
+
 
 function expenseRow(x, q, kicker) {
   let sub = `<span class="badge">${hl(x.cat, q)}</span>`;
@@ -1816,8 +1816,8 @@ function expenseRow(x, q, kicker) {
   return row(x.list, x.id, '', sub, esc(money(x.amount)), { titleHtml: hl(x.title, q), kicker });
 }
 
-// Grouped (Commitments · Installments · Daily), in the chosen sort order inside each group. A group with one
-// item is shown as a single row with a small type label; groups can be collapsed unless searching.
+// Grouped (Commitments · Installments · Daily), in the chosen sort order inside each group. Every group can be
+// collapsed (FinHealth remembers which), except while searching.
 function expenseListHtml() {
   const q = (ui.expQ || '').trim();
   const groups = expenseGroups();
@@ -1827,7 +1827,7 @@ function expenseListHtml() {
   const shown = groups.map(([k, label, items]) => [k, label, k === 'daily' ? sortDaily(items.filter(match)) : sortList('expenses', items.filter(match), EXP_GET)]).filter((g) => g[2].length);
   const n = shown.reduce((c, g) => c + g[2].length, 0);
   const amt = shown.reduce((c, g) => c + sum(g[2], 'amount'), 0);
-  const multi = shown.filter((g) => g[2].length > 1).map((g) => g[0]);
+  const multi = shown.map((g) => g[0]);
   const collapsed = state.settings.collapsed;
   const allClosed = multi.length > 0 && multi.every((k) => collapsed.includes(k));
   const meta = q
@@ -1835,9 +1835,8 @@ function expenseListHtml() {
     : `<span>${total} item${total === 1 ? '' : 's'} · ${esc(money(amt))}</span>${multi.length ? `<button class="link" data-action="collapse-groups" data-mode="${allClosed ? 'expand' : 'collapse'}">${allClosed ? 'Expand all' : 'Collapse all'}</button>` : ''}`;
   if (!n) return `<div class="list-meta">${meta}</div>${emptyList(`No expenses match “${esc(q)}”.`)}`;
   return `<div class="list-meta">${meta}</div>` + shown.map(([k, label, items]) => {
-    if (items.length === 1) return `<ul class="list xgroup-single">${expenseRow(items[0], q, GROUP_KICKER[k])}</ul>`;
     const closed = !q && collapsed.includes(k);
-    const inner = `${I.chev}<span class="xg-name">${label}</span><span class="xg-cnt">${items.length} ${k === 'daily' ? 'entries' : 'items'}</span><span class="xg-tot">${esc(money(sum(items, 'amount')))}</span>`;
+    const inner = `${I.chev}<span class="xg-name">${label}</span><span class="xg-cnt">${items.length} ${k === 'daily' ? (items.length === 1 ? 'entry' : 'entries') : (items.length === 1 ? 'item' : 'items')}</span><span class="xg-tot">${esc(money(sum(items, 'amount')))}</span>`;
     const headEl = q ? `<div class="xgroup-head">${inner}</div>`
       : `<button type="button" class="xgroup-head" data-action="toggle-group" data-key="${k}" aria-expanded="${!closed}">${inner}</button>`;
     const sortAttr = !q && k !== 'daily' ? ` data-sort="${k === 'once' ? 'expenses' : 'installments'}"` : '';
