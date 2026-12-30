@@ -360,6 +360,8 @@
   .summary-box .bar { grid-column: 1 / -1; height: 8px; background: var(--surface); }
   .summary-box .note { grid-column: 1 / -1; font-size: 12.5px; color: var(--muted); margin-top: -4px; line-height: 1.7; }
   .summary-box.summary-4 { grid-template-columns: repeat(4, minmax(0, 1fr)) auto; }
+  .summary-box.worth-box { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; padding: 14px; }
+  @media (max-width: 560px) { .summary-box.worth-box strong { font-size: 14.5px; } }
   @media (max-width: 760px) { .summary-box.summary-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .summary-box.summary-4 > .btn { grid-column: 1 / -1; } }
   @media (max-width: 560px) { .summary-box { grid-template-columns: repeat(2, minmax(0, 1fr)); } .summary-box > .btn { grid-column: 1 / -1; } .summary-box strong { font-size: 16.5px; } }
   .goal-box { padding: 16px; border-radius: 14px; background: var(--surface-2); margin-bottom: 18px; }
@@ -673,13 +675,14 @@ const SERIES = [
   { key: 'portfolio', name: 'Portfolio', color: '--c2' },
   { key: 'debt', name: 'Debt', color: '--c3' }
 ];
-// Pages in nav order: [id, label, icon, panel]. The id is also the link (#budget). Health only shows when it's turned on.
+// Pages in nav order: [id, label, icon, panel]. The id is also the link (#finance). Health only shows when it's turned on.
 const PAGES = [
-  ['home', 'Home', 'home', null], ['portfolio', 'Portfolio', 'growth', 'portfolio'], ['budget', 'Budget', 'receipt', 'expenses'],
+  ['home', 'Home', 'home', null], ['finance', 'Finance', 'wallet', 'finance'],
   ['health', 'Health', 'activity', 'health']
 ];
-// Old links: Monthly was renamed Budget, Daily now sits in Budget, Goals is a card on Home.
-const PAGE_ALIAS = { monthly: 'budget', daily: 'budget', goals: 'home' };
+// Old links: Portfolio and Budget are now the two sides of Finance (Monthly and Daily lived in Budget); Goals is a card on Home.
+const PAGE_ALIAS = { portfolio: 'finance', budget: 'finance', monthly: 'finance', daily: 'finance', goals: 'home' };
+const FIN_SIDE_OF = { portfolio: 'wealth', budget: 'budget', monthly: 'budget', daily: 'budget' };
 const GOALS_SHOWN = 3;
 const DAILY_DAYS_SHOWN = 2;
 const DATE_RE = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
@@ -736,7 +739,8 @@ const I = {
   growth: ico('<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>'),
   receipt: ico('<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>'),
   cup: ico('<path d="M4 8h13v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z"/><path d="M17 10h1.5a2.5 2.5 0 0 1 0 5H17"/><path d="M8 2v3M12 2v3"/>'),
-  target: ico('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>')
+  target: ico('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>'),
+  wallet: ico('<path d="M19 7V5.5A1.5 1.5 0 0 0 17.5 4H5a2 2 0 0 0 0 4h14a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H5a2 2 0 0 1-2-2V6"/><path d="M16 14h.01"/>')
 };
 
 // Icons you can choose for a health category.
@@ -771,7 +775,7 @@ const monthDiff = (a, b) => { const [ay, am] = a.split('-').map(Number), [by, bm
 function defaultState() {
   return {
     version: 2,
-    settings: { currency: 'MYR', theme: document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light', hidden: [], name: '', daily: false, health: false, open: [], collapsed: [], order: CARD_KEYS.slice(), sort: { ...DEFAULT_SORT }, privacy: false },
+    settings: { currency: 'MYR', theme: document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light', hidden: [], name: '', daily: false, health: false, open: [], collapsed: [], order: CARD_KEYS.slice(), sort: { ...DEFAULT_SORT }, privacy: false, finSide: 'budget' },
     categories: DEFAULT_CATEGORIES.map((name) => ({ id: uid(), name })),
     portfolioGoal: 0,
     installments: [],
@@ -813,6 +817,7 @@ function normalize(d) {
   const so = s.sort && typeof s.sort === 'object' ? s.sort : {};
   for (const k of Object.keys(DEFAULT_SORT)) if (sortOpts(k).some((o) => o[0] === so[k])) out.settings.sort[k] = so[k];
   out.settings.privacy = s.privacy === true;
+  out.settings.finSide = s.finSide === 'wealth' ? 'wealth' : 'budget';
   if (Array.isArray(d.categories)) out.categories = objs(d.categories).map((c) => ({ id: id(c.id), name: str(c.name, 'Unnamed') }));
   out.portfolioGoal = num(d.portfolioGoal);
   out.daily = objs(d.daily).filter((e) => DATE_RE.test(e.date))
@@ -1176,8 +1181,9 @@ function render() {
   if (!has) return;
   renderMonthNav(keys);
   const page = currentPage();
-  // Tidy the link: a stale page (e.g. #health after it was turned off) or an old one (#daily → #budget).
+  // Tidy the link: a stale page (e.g. #health after it was turned off) or an old one (#portfolio → #finance, Wealth side).
   const wasDaily = hashPage() === 'daily';
+  if (FIN_SIDE_OF[hashPage()]) state.settings.finSide = FIN_SIDE_OF[hashPage()];
   if (location.hash && hashPage() !== page) history.replaceState(null, '', page === 'home' ? location.pathname + location.search : `#${page}`);
   $('#homePage').hidden = page !== 'home';
   $('#editor').hidden = page === 'home';
@@ -1305,10 +1311,10 @@ function renderCards(keys) {
     <div class="stat-foot">
       <button class="card-toggle" data-action="toggle-card" data-key="${k}" aria-expanded="${isOpen(k)}">${icon}${isOpen(k) ? hideLabel : showLabel}${I.chev}</button>${peek}
     </div>`;
-  const goTo = { port: 'portfolio', debt: 'budget' };
+  const goTo = { port: '', debt: 'debtsSection' };
   const card = (k, cls, label, color, value, sub, foot, body, title) => `
     <div class="card stat ${cls}${isOpen(k) ? ' open' : ''}" data-card="${k}">
-      <div class="stat-label"><i class="dot" style="background:var(${color})"></i>${label}${goTo[k] ? `<a class="stat-go" href="#${goTo[k]}" data-action="go" data-page="${goTo[k]}">Open${I.right}</a>` : ''}</div>
+      <div class="stat-label"><i class="dot" style="background:var(${color})"></i>${label}${k in goTo ? `<a class="stat-go" href="#finance" data-action="fin-open" data-side="wealth" data-anchor="${goTo[k]}">Open${I.right}</a>` : ''}</div>
       <div class="stat-value" title="${priv ? '' : esc(title || '')}">${value}</div>
       <div class="stat-sub">${sub}</div>
       ${foot}
@@ -1410,13 +1416,13 @@ function goalsCard() {
 }
 
 /* ---------- FIRE (financial independence, retire early) ---------- */
-// Average monthly spending and saving over the last 6 months up to the month viewed. Loan and installment
-// repayments are left out of spending, since the plan assumes you're debt-free when you retire.
+// Average monthly spending and saving over the last 6 months up to the month viewed. Spending counts all
+// your costs, loan and installment repayments included, so the plan doesn't assume you'll be debt-free.
 function fireAuto() {
   const flows = monthKeys().filter((k) => k <= ui.month).slice(-6).map(monthFlow).filter((f) => f.spent > 0 || f.income > 0);
   if (!flows.length) return { spend: 0, invest: 0, months: 0 };
   const avg = (fn) => flows.reduce((s, f) => s + fn(f), 0) / flows.length;
-  return { spend: Math.round(avg((f) => f.spent - f.payments - f.instPay)), invest: Math.max(0, Math.round(avg((f) => f.income - f.spent))), months: flows.length };
+  return { spend: Math.round(avg((f) => f.spent)), invest: Math.max(0, Math.round(avg((f) => f.income - f.spent))), months: flows.length };
 }
 // Everything in today's ringgit: growth uses the real return, (1 + return) ÷ (1 + inflation) − 1.
 function firePlan() {
@@ -1466,7 +1472,7 @@ function fireCard() {
       <div class="stat-sub"><span>${pct >= 100 ? '<span class="pos">You\'ve reached your FIRE number 🎉</span>' : fa == null ? 'Not reached at this pace' : `At this pace: FIRE ${fireAgeText(p, fa).replace('≈', '≈ <b>age')}</b>`}</span>${pct >= 100 ? '' : fireNeedLine(p)}</div>`;
   }
   return `<div class="card stat fire-card" data-card="fire">
-      <div class="stat-label"><i class="dot" style="background:var(--warn)"></i>FIRE<a class="stat-go" href="#portfolio" data-action="fire-open">Open${I.right}</a></div>${body}
+      <div class="stat-label"><i class="dot" style="background:var(--warn)"></i>FIRE<a class="stat-go" href="#finance" data-action="fire-open">Open${I.right}</a></div>${body}
     </div>`;
 }
 const fireEnd = (p, fa) => Math.min(100, Math.max(p.F.age + 10, Math.ceil(Math.max(p.F.retireAge, fa == null ? p.F.age + 30 : fa)) + 3));
@@ -1526,7 +1532,7 @@ function fireSection() {
       <div class="ln"><span>Invest ${esc(money(500))} more a month</span><b>${fireAgeText(p, aMore)}${sooner(aMore)}</b></div>
       ${lessSpend > 0 ? `<div class="ln"><span>Spend ${esc(money(300))} less a month</span><b>${fireAgeText(p, aLess)}${sooner(aLess)}</b></div>` : ''}
     </div>`;
-  const note = `<p class="fire-note">${F.swr}% withdrawal rate · ${F.ret}% return · ${F.infl}% inflation · spending ${esc(money(p.spend))}/mo${F.spend == null ? ' (your average, loan repayments left out)' : ''} · investing ${esc(money(p.invest))}/mo${F.invest == null ? ' (your average saving)' : ''} · EPF ${F.epf ? 'counted' : 'not counted'}${F.property ? ' · property counted' : ''}. In today's ringgit. Estimates, not financial advice.</p>`;
+  const note = `<p class="fire-note">${F.swr}% withdrawal rate · ${F.ret}% return · ${F.infl}% inflation · spending ${esc(money(p.spend))}/mo${F.spend == null ? ' (your average, all costs incl. loan repayments)' : ''} · investing ${esc(money(p.invest))}/mo${F.invest == null ? ' (your average saving)' : ''} · EPF ${F.epf ? 'counted' : 'not counted'}${F.property ? ' · property counted' : ''}. In today's ringgit. Estimates, not financial advice.</p>`;
   return wrap(seg + box + fireChart(p, T, name, fa, sel) +
     `<div class="fire-legend"><span><i style="background:var(--text)"></i>Now: ${esc(money(p.invest))}/mo</span><span><i style="background:var(--pos)"></i>+${esc(money(500))}/mo</span><span><i style="background:var(--warn)"></i>${name} number</span></div>` +
     (ages.length ? `<div class="fire-ages" role="group" aria-label="See your money at age">${ages.map((a) => `<button type="button" data-action="fire-at" data-age="${a}" aria-pressed="${a === sel}">${a}</button>`).join('')}</div><div class="fire-at">${at}</div>` : '') +
@@ -1557,7 +1563,7 @@ function editFire() {
       { name: 'age', label: 'Your age', type: 'int', required: true, min: 16, max: 90, value: F.age || '' },
       { name: 'retireAge', label: 'Target retirement age', type: 'int', required: true, min: 30, max: 90, value: F.retireAge },
       { name: 'spend', label: 'Monthly spending in retirement', type: 'number', emptyNull: true, value: F.spend == null ? '' : F.spend,
-        hint: `Leave empty to use your average: ${money(a.spend)}/month over the last ${a.months || 0} month${a.months === 1 ? '' : 's'}, loan repayments left out. In today's ringgit.` },
+        hint: `Leave empty to use your average: ${money(a.spend)}/month over the last ${a.months || 0} month${a.months === 1 ? '' : 's'}, all costs including loan and installment repayments. In today's ringgit.` },
       { name: 'invest', label: 'Investing per month', type: 'number', emptyNull: true, value: F.invest == null ? '' : F.invest,
         hint: `Leave empty to use your average saving: ${money(a.invest)}/month (income − spent).` },
       { name: 'ret', label: 'Expected return (% a year)', type: 'decimal', required: true, value: F.ret },
@@ -1859,10 +1865,43 @@ function updatedTag(ts) {
   return `<span class="${d > 30 ? 'upd-old' : ''}">updated ${when}</span>`;
 }
 
+// Debts sit on the Wealth side (their balances are part of net worth); their repayments still count in Budget.
+function debtsHtml(m, t) {
+  const debts = sortList('debts', m.debts, DEBT_GET);
+  const debtSub = `${esc(money(t.debt - t.instOwed))} outstanding · ${esc(money(t.payments))}/mo` +
+    (t.instOwed > 0 ? ` · plus ${esc(money(t.instOwed))} left on installments` : '');
+  return `<div class="section" id="debtsSection">${panelHead('Debts', debtSub, 'debts', 'Add debt', '', debts.length > 1 ? 'debts' : '')}
+    ${debts.length ? `<ul class="list" data-sort="debts">${debts.map((d) => row('debts', d.id, d.name,
+      `<span class="badge">${esc(d.type)}</span>${d.monthlyPayment > 0 ? `<span>${esc(money(d.monthlyPayment))}/mo${d.balance > 0 ? ` · paid off ≈ ${esc(monthLabel(payoffMonth(d)))}` : ''}</span>` : ''}`,
+      esc(money(d.balance)))).join('')}</ul>` : emptyList('No debts. Nice! Add loans or credit card balances here. Monthly repayments count as spending in Budget.')}</div>`;
+}
+// Finance: one page with two sides. Wealth = what you own and owe (assets, debts, FIRE); Budget = money in and out this month.
+function openFin(side, anchor) {
+  state.settings.finSide = side;
+  save();
+  go('finance');
+  const sec = anchor && $(`#${anchor}`);
+  if (sec) {
+    sec.style.scrollMarginTop = '80px';
+    sec.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+  }
+}
+
 const PANELS = {
+  finance() {
+    const side = state.settings.finSide === 'wealth' ? 'wealth' : 'budget';
+    const b = (k, name) => `<button type="button" role="tab" data-action="fin-side" data-side="${k}" aria-pressed="${side === k}">${name}</button>`;
+    return `<div class="h-seg" role="tablist" aria-label="Finance sections">${b('wealth', 'Wealth')}${b('budget', 'Budget')}</div>` +
+      (side === 'wealth' ? PANELS.portfolio() : PANELS.expenses());
+  },
   portfolio() {
     const m = cur(), t = totals(ui.month);
     const items = sortList('assets', m.assets, ASSET_GET);
+    const worth = `<div class="summary-box worth-box">
+        <div><div class="lbl">Assets</div><strong>${esc(money(t.portfolio))}</strong></div>
+        <div><div class="lbl">Debt</div><strong>${esc(money(t.debt))}</strong></div>
+        <div><div class="lbl">Net worth</div><strong class="${t.netWorth < 0 ? 'neg' : ''}">${esc(money(t.netWorth))}</strong></div>
+      </div>`;
     let goal;
     if (state.portfolioGoal > 0) {
       const r = t.portfolio / state.portfolioGoal, left = state.portfolioGoal - t.portfolio;
@@ -1884,11 +1923,11 @@ const PANELS = {
         <div><div class="lbl">${cs.gain < 0 ? 'Loss' : 'Gain'}</div><strong class="${cs.gain < 0 ? 'neg' : 'pos'}">${cs.gain < 0 ? '−' : '+'}${esc(money(Math.abs(cs.gain)))}</strong></div>
         <div class="note"><span class="${cs.gain < 0 ? 'neg' : 'pos'}">${cs.gain < 0 ? '−' : '+'}${Math.abs(cs.pct).toFixed(1)}%</span> on what you put in · ${cs.n} investment${cs.n === 1 ? '' : 's'} with capital</div>
       </div>` : '';
-    return goal + inv + panelHead('Assets', `${items.length} asset${items.length === 1 ? '' : 's'} · ${esc(money(t.portfolio))}`, 'assets', 'Add asset', '', items.length > 1 ? 'assets' : '') +
+    return worth + goal + inv + panelHead('Assets', `${items.length} asset${items.length === 1 ? '' : 's'} · ${esc(money(t.portfolio))}`, 'assets', 'Add asset', '', items.length > 1 ? 'assets' : '') +
       (items.length ? `<ul class="list" data-sort="assets">${items.map((a) => row('assets', a.id, a.name,
         `<span class="badge">${esc(a.type)}</span>${a.capital > 0 ? `<span>capital ${esc(money(a.capital))}</span>` : ''}${a.updatedAt ? updatedTag(a.updatedAt) : ''}${t.portfolio > 0 ? `<span>${((a.value / t.portfolio) * 100).toFixed(1)}% of portfolio</span>` : ''}`,
         esc(money(a.value)) + (a.capital > 0 ? `<small class="gain ${a.value < a.capital ? 'neg' : 'pos'}">${esc(gainText(a.value - a.capital, ((a.value - a.capital) / a.capital) * 100))}</small>` : ''))).join('')}</ul>`
-        : emptyList('No assets yet. Add cash, savings accounts, stocks, crypto, EPF and more.')) + fireSection();
+        : emptyList('No assets yet. Add cash, savings accounts, stocks, crypto, EPF and more.')) + debtsHtml(m, t) + fireSection();
   },
   expenses() {
     const m = cur(), t = totals(ui.month);
@@ -1927,14 +1966,12 @@ const PANELS = {
     const hasItems = expenseGroups().some((g) => g[2].length);
     const expenses = `<div class="section">${hasItems ? searchBox('exp', ui.expQ, 'Search expenses', expenseGroups().some((g) => g[2].length > 1) ? 'expenses' : '') : ''}<div id="expList">${expenseListHtml()}</div></div>`;
 
-    const debts = sortList('debts', m.debts, DEBT_GET);
-    const debtSub = `${esc(money(t.debt - t.instOwed))} outstanding · ${esc(money(t.payments))}/mo` +
-      (t.instOwed > 0 ? ` · plus ${esc(money(t.instOwed))} left on installments` : '');
-    const debtHtml = `<div class="section" id="debtsSection">${panelHead('Debts', debtSub, 'debts', 'Add debt', '', debts.length > 1 ? 'debts' : '')}
-      ${debts.length ? `<ul class="list" data-sort="debts">${debts.map((d) => row('debts', d.id, d.name,
-        `<span class="badge">${esc(d.type)}</span>${d.monthlyPayment > 0 ? `<span>${esc(money(d.monthlyPayment))}/mo${d.balance > 0 ? ` · paid off ≈ ${esc(monthLabel(payoffMonth(d)))}` : ''}</span>` : ''}`,
-        esc(money(d.balance)))).join('')}</ul>` : emptyList('No debts. Nice! Add loans or credit card balances here. Monthly repayments count as spending.')}</div>`;
-    return box + (state.settings.daily ? dailySection() : '') + head + expenses + debtHtml;
+    // Loan repayments count as spending; the loans themselves are edited on the Wealth side.
+    const paying = m.debts.filter((d) => d.monthlyPayment > 0);
+    const loans = paying.length ? `<div class="section"><ul class="list"><li class="row link-row" data-action="fin-open" data-side="wealth" data-anchor="debtsSection" title="Edit your loans in Wealth → Debts">
+        <div class="row-main"><div class="row-title">Loan repayments</div><div class="row-sub"><span>${paying.map((d) => esc(d.name)).join(', ')}</span><span>edit in Wealth → Debts</span></div></div>
+        <div class="row-value">${esc(money(t.payments))}</div></li></ul></div>` : '';
+    return box + (state.settings.daily ? dailySection() : '') + head + expenses + loans;
   }
 };
 
@@ -2716,7 +2753,7 @@ function editName(welcome) {
     submitLabel: welcome ? 'Let’s go' : 'Save',
     fields: [{ name: 'name', label: 'What should we call you?', placeholder: 'e.g. Edward', value: state.settings.name,
       hint: welcome ? 'Used for your greeting. You can change it later in the ⋮ menu.' : 'Leave empty to remove it.' }],
-    after: welcome ? () => go('portfolio') : undefined,
+    after: welcome ? () => openFin('wealth') : undefined,
     onSubmit(v) {
       state.settings.name = v.name.slice(0, 40);
       toast(v.name ? `Hi, ${state.settings.name}! 👋` : welcome ? 'Let’s go! Add your first asset.' : 'Name removed');
@@ -3021,7 +3058,7 @@ document.addEventListener('click', (e) => {
     case 'delete-month': deleteMonth(); break;
     case 'start':
       state.months[currentKey()] = state.months[currentKey()] || emptyMonth(); ui.month = currentKey(); persist();
-      if (state.settings.name) { toast('Let’s go! Add your first asset.'); go('portfolio'); }
+      if (state.settings.name) { toast('Let’s go! Add your first asset.'); openFin('wealth'); }
       else editName(true);
       break;
     case 'edit-name': editName(false); break;
@@ -3077,15 +3114,9 @@ document.addEventListener('click', (e) => {
       save(); $('#expList').innerHTML = expenseListHtml();
       break;
     case 'clear-search': setSearch(b.dataset.target, '', true); break;
-    case 'update-loans': {
-      go('budget');
-      const sec = $('#debtsSection');
-      if (sec) {
-        sec.style.scrollMarginTop = '80px';
-        sec.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
-      }
-      break;
-    }
+    case 'update-loans': openFin('wealth', 'debtsSection'); break;
+    case 'fin-open': openFin(b.dataset.side, b.dataset.anchor); break;
+    case 'fin-side': state.settings.finSide = b.dataset.side; save(); renderPanel('finance'); break;
     case 'toggle-series': {
       const h = state.settings.hidden, k = b.dataset.key;
       state.settings.hidden = h.includes(k) ? h.filter((x) => x !== k) : h.concat(k);
@@ -3103,12 +3134,7 @@ document.addEventListener('click', (e) => {
     case 'edit-fire': editFire(); break;
     case 'fire-at': ui.fireAt = Number(b.dataset.age); $('#fireSection').outerHTML = fireSection(); break;
     case 'fire-tier': ui.fireTier = b.dataset.tier; $('#fireSection').outerHTML = fireSection(); break;
-    case 'fire-open': {
-      go('portfolio');
-      const sec = $('#fireSection');
-      if (sec) sec.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
-      break;
-    }
+    case 'fire-open': openFin('wealth', 'fireSection'); break;
     case 'manage-categories': manageCategories(); break;
     case 'close-modal': closeModal(); break;
   }
