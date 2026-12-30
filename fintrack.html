@@ -1801,21 +1801,13 @@ function expenseGroups() {
   const m = cur(), t = totals(ui.month);
   const once = m.expenses.map((e, i) => ({ list: 'expenses', id: e.id, title: e.label || catName(e.categoryId), cat: catName(e.categoryId), amount: e.amount, _i: i }));
   const inst = activeInstallments(ui.month).map(({ p, s }) => ({ list: 'installments', id: p.id, title: p.name, cat: catName(p.categoryId), amount: p.monthly, p, s, _i: state.installments.indexOf(p) }));
-  const daily = t.dailyCount ? [{ daily: true, title: MISC_LABEL, cat: 'Daily spending', amount: t.daily, count: t.dailyCount }] : [];
+  // Each daily entry is its own item; the Daily group shows them by day. `cat` (Today, Yesterday, Mon 21 Dec) is searchable too.
+  const daily = t.dailyCount ? dailyIn(ui.month).map((e) => ({ list: 'daily', id: e.id, title: e.label, cat: dayLabel(e.date), amount: e.amount, date: e.date })) : [];
   return [['once', 'Commitments', once], ['inst', 'Installments', inst], ['daily', 'Daily', daily]];
 }
 const GROUP_KICKER = { once: 'Commitment', inst: 'Installment', daily: 'Daily' };
 
 function expenseRow(x, q, kicker) {
-  if (x.daily) {
-    const on = state.settings.daily;
-    return `<li class="row${on ? ' link-row' : ''}"${on ? ' data-action="daily-jump" title="Go to daily spending"' : ''}>
-      <div class="row-main">${kicker ? `<div class="row-kicker">${kicker}</div>` : ''}<div class="row-title">${hl(x.title, q)}</div>
-        <div class="row-sub"><span class="badge acc">${hl(x.cat, q)}</span><span>${x.count} entr${x.count === 1 ? 'y' : 'ies'}${on ? ' · tap to view' : ''}</span></div></div>
-      <div class="row-value">${esc(money(x.amount))}</div>
-      ${on ? `<span class="icon-btn sm" aria-hidden="true">${I.right}</span>` : ''}
-    </li>`;
-  }
   let sub = `<span class="badge">${hl(x.cat, q)}</span>`;
   if (x.s) {
     sub += `<span class="badge acc">${x.s.n}/${x.p.months}</span>` +
@@ -1832,7 +1824,7 @@ function expenseListHtml() {
   const total = groups.reduce((n, g) => n + g[2].length, 0);
   if (!total) return emptyList('No expenses for this month yet. Paying by installment? Choose <b>Installment</b> in <b>Add expense</b> and it will repeat every month for you.');
   const match = (x) => !q || `${x.title} ${x.cat}`.toLowerCase().includes(q.toLowerCase());
-  const shown = groups.map(([k, label, items]) => [k, label, sortList('expenses', items.filter(match), EXP_GET)]).filter((g) => g[2].length);
+  const shown = groups.map(([k, label, items]) => [k, label, k === 'daily' ? sortDaily(items.filter(match)) : sortList('expenses', items.filter(match), EXP_GET)]).filter((g) => g[2].length);
   const n = shown.reduce((c, g) => c + g[2].length, 0);
   const amt = shown.reduce((c, g) => c + sum(g[2], 'amount'), 0);
   const multi = shown.filter((g) => g[2].length > 1).map((g) => g[0]);
@@ -1845,37 +1837,30 @@ function expenseListHtml() {
   return `<div class="list-meta">${meta}</div>` + shown.map(([k, label, items]) => {
     if (items.length === 1) return `<ul class="list xgroup-single">${expenseRow(items[0], q, GROUP_KICKER[k])}</ul>`;
     const closed = !q && collapsed.includes(k);
-    const inner = `${I.chev}<span class="xg-name">${label}</span><span class="xg-cnt">${items.length} items</span><span class="xg-tot">${esc(money(sum(items, 'amount')))}</span>`;
+    const inner = `${I.chev}<span class="xg-name">${label}</span><span class="xg-cnt">${items.length} ${k === 'daily' ? 'entries' : 'items'}</span><span class="xg-tot">${esc(money(sum(items, 'amount')))}</span>`;
     const headEl = q ? `<div class="xgroup-head">${inner}</div>`
       : `<button type="button" class="xgroup-head" data-action="toggle-group" data-key="${k}" aria-expanded="${!closed}">${inner}</button>`;
     const sortAttr = !q && k !== 'daily' ? ` data-sort="${k === 'once' ? 'expenses' : 'installments'}"` : '';
-    return `<div class="xgroup${closed ? ' closed' : ''}">${headEl}${closed ? '' : `<ul class="list xgroup-items"${sortAttr}>${items.map((x) => expenseRow(x, q)).join('')}</ul>`}</div>`;
+    const body = k === 'daily' ? dailyDaysHtml(items, q) : `<ul class="list xgroup-items"${sortAttr}>${items.map((x) => expenseRow(x, q)).join('')}</ul>`;
+    return `<div class="xgroup${closed ? ' closed' : ''}">${headEl}${closed ? '' : body}</div>`;
   }).join('');
 }
 
-// Daily entries for the month, grouped by day (newest first), filtered by the daily search.
-function dailyListHtml() {
-  const q = (ui.dailyQ || '').trim();
-  const all = dailyIn(ui.month);
-  if (!all.length) return emptyList(`No daily spending logged for ${esc(monthLabel(ui.month, { month: 'long' }))} yet. Coffee, lunch, parking: add them above as they happen.`);
-  // Ordered by the Daily sort choice (newest day first by default).
-  const entries = sortDaily(all).filter((e) => !q || e.label.toLowerCase().includes(q.toLowerCase()));
-  const groups = [];
-  entries.forEach((e) => {
-    const g = groups[groups.length - 1];
-    if (g && g.date === e.date) g.items.push(e); else groups.push({ date: e.date, items: [e] });
+// Inside the Daily group: entries by day (newest first) with day totals; the latest 2 days unless searching or "Show all days".
+function dailyDaysHtml(items, q) {
+  const days = [];
+  items.forEach((e) => {
+    const g = days[days.length - 1];
+    if (g && g.date === e.date) g.items.push(e); else days.push({ date: e.date, items: [e] });
   });
-  const meta = q ? `<div class="list-meta"><span>${entries.length} match${entries.length === 1 ? '' : 'es'} · ${esc(money(sum(entries, 'amount')))} in ${esc(monthLabel(ui.month, { month: 'short' }))}</span><button class="link" data-action="clear-search" data-target="daily">Clear</button></div>` : '';
-  if (!entries.length) return meta + emptyList(`No daily expenses match “${esc(q)}”.`);
-  // Only the latest days, unless searching or "Show all days" was tapped.
-  const shown = q || ui.dailyAll ? groups : groups.slice(0, DAILY_DAYS_SHOWN);
-  const more = !q && groups.length > DAILY_DAYS_SHOWN
-    ? `<div class="more-link"><button class="link" data-action="daily-all">${ui.dailyAll ? 'Show fewer days' : `Show all ${groups.length} days`}</button></div>` : '';
-  return meta + shown.map((g) => `
+  const shown = q || ui.dailyAll ? days : days.slice(0, DAILY_DAYS_SHOWN);
+  const more = !q && days.length > DAILY_DAYS_SHOWN
+    ? `<div class="more-link"><button class="link" data-action="daily-all">${ui.dailyAll ? 'Show fewer days' : `Show all ${days.length} days`}</button></div>` : '';
+  return `<div class="xgroup-items xg-daily">${shown.map((g) => `
     <div class="day-group">
       <div class="day-head"><span>${esc(dayLabel(g.date))}</span><span>${esc(money(sum(g.items, 'amount')))}</span></div>
-      <ul class="list">${g.items.map((e) => row('daily', e.id, '', '', esc(money(e.amount)), { titleHtml: hl(e.label, q) })).join('')}</ul>
-    </div>`).join('') + more;
+      <ul class="list">${g.items.map((e) => row('daily', e.id, '', '', esc(money(e.amount)), { titleHtml: hl(e.title, q) })).join('')}</ul>
+    </div>`).join('')}${more}</div>`;
 }
 
 // Capital put in vs value now, for the assets that have a capital set (null when none do).
@@ -1901,12 +1886,11 @@ function updatedTag(ts) {
 // Debts sit at the bottom of Budget: balances still owed, with monthly repayments that count as spending.
 function debtsHtml(m, t) {
   const debts = sortList('debts', m.debts, DEBT_GET);
-  const debtSub = `${esc(money(t.debt - t.instOwed))} outstanding · ${esc(money(t.payments))}/mo` +
-    (t.instOwed > 0 ? ` · plus ${esc(money(t.instOwed))} left on installments` : '');
-  return `<div class="section" id="debtsSection">${panelHead('Debts', debtSub, 'debts', 'Add debt', '', debts.length > 1 ? 'debts' : '')}
+  const debtSub = `${esc(money(t.debt - t.instOwed))} outstanding · ${esc(money(t.payments))}/mo`;
+  return `<div class="section" id="debtsSection">${panelHead('Loans', debtSub, 'debts', 'Add', '', debts.length > 1 ? 'debts' : '')}
     ${debts.length ? `<ul class="list" data-sort="debts">${debts.map((d) => row('debts', d.id, d.name,
       `<span class="badge">${esc(d.type)}</span>${d.monthlyPayment > 0 ? `<span>${esc(money(d.monthlyPayment))}/mo${d.balance > 0 ? ` · paid off ≈ ${esc(monthLabel(payoffMonth(d)))}` : ''}</span>` : ''}`,
-      esc(money(d.balance)))).join('')}</ul>` : emptyList('No debts. Nice! Add loans or credit card balances here. Monthly repayments count as spending.')}</div>`;
+      esc(money(d.balance)))).join('')}</ul>` : emptyList('No loans. Nice! Add car, study or personal loans and card balances here. Monthly repayments count as spending.')}</div>`;
 }
 // Finance: one page with two sides. Wealth = assets, net worth and FIRE; Budget = money in and out this month, plus debts.
 function openFin(side, anchor) {
@@ -2012,11 +1996,11 @@ function budgetHowHtml() {
       <div><dt>Leftover</dt><dd>Income + carried over − spent<br>${M(t.income)} ${t.carried < 0 ? '−' : '+'} ${M(Math.abs(t.carried))} − ${M(t.spent)} = <b>${M(t.left)}</b></dd></div>
       <div><dt>Carried over</dt><dd>Each month's leftover moves into the next month automatically, so it works as a running buffer. Tap <b>Edit</b> next to it to adjust it, e.g. after moving some into investments. It's a budgeting view only and doesn't change your net worth.</dd></div>
       <div><dt>Savings rate</dt><dd>(Income − spent) ÷ income${rate != null ? ` = <b>${rate}%</b>` : ''}. Carried-over money isn't counted, so it shows how much of this month's income you kept.</dd></div>
-      <div><dt>Installments and loans</dt><dd>Installments appear every month (e.g. 4/12) until the last payment, and what's left counts as debt. Loan repayments come from your loans under Debts, below.</dd></div>
+      <div><dt>Installments and loans</dt><dd>Installments appear every month (e.g. 4/12) until the last payment, and what's left counts as debt. Loan repayments come from your loans under Loans, below.</dd></div>
     </dl></div>`;
 }
 
-// Daily spending, at the top of Budget when daily tracking is on: month totals, quick-add and the latest days.
+// Daily spending, at the top of Budget when daily tracking is on: month totals and the quick-add bar.
 function dailySection() {
   const t = totals(ui.month);
   const today = todayKey();
@@ -2043,8 +2027,8 @@ function dailySection() {
       <button type="submit" class="btn btn-primary">${I.plus}Add</button>
     </form>
     <p class="quick-note" id="dailyNote">${dailyNote(sel)}</p>`;
-  const search = entries.length ? searchBox('daily', ui.dailyQ, 'Search daily expenses', entries.length > 1 ? 'daily' : '') : '';
-  return `<div class="section daily-sec" id="dailySection">${panelHead('Daily spending', bits.join(' · '))}${quick}${search}<div id="dailyList">${dailyListHtml()}</div></div>`;
+  // Just the quick-add here; the entries themselves are listed in Expenses → Daily.
+  return `<div class="section daily-sec" id="dailySection">${panelHead('Daily spending', bits.join(' · '))}${quick}</div>`;
 }
 
 /* ---------- Modal, forms & toasts ---------- */
@@ -2617,7 +2601,7 @@ const SCHEMAS = {
     { name: 'months', label: 'Number of months', type: 'int', required: true, min: 1, max: 120, placeholder: 'e.g. 12' },
     { name: 'start', label: 'First payment month', type: 'month', required: true, value: ui.month, placeholder: 'YYYY-MM',
       hint: 'Already started? Pick the month of your first payment and the app counts from there.' }] },
-  debts: { noun: 'debt', fields: () => [
+  debts: { noun: 'loan', fields: () => [
     { name: 'name', label: 'Name', required: true, placeholder: 'e.g. Car loan, Visa card' },
     { name: 'type', label: 'Type', type: 'select', options: DEBT_TYPES, value: 'Credit card' },
     { name: 'balance', label: 'Outstanding balance', type: 'number', required: true },
@@ -3160,8 +3144,7 @@ document.addEventListener('click', (e) => {
       toast(state.settings.privacy ? 'Amounts hidden' : 'Amounts shown');
       break;
     case 'goals-all': ui.goalsAll = !ui.goalsAll; renderCards(keys); break;
-    case 'daily-all': ui.dailyAll = !ui.dailyAll; $('#dailyList').innerHTML = dailyListHtml(); break;
-    case 'daily-jump': $('#dailySection').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }); break;
+    case 'daily-all': ui.dailyAll = !ui.dailyAll; $('#expList').innerHTML = expenseListHtml(); break;
     case 'backup-later': ui.backupLater = true; renderBackupBanner(); break;
     case 'toggle-card': toggleCard(b.dataset.key); break;
     case 'toggle-group': {
@@ -3209,8 +3192,8 @@ document.addEventListener('submit', (e) => { if (e.target.id === 'dailyForm') { 
 // Live search: only the list re-renders, so the search box keeps focus while typing.
 function setSearch(target, value, focus) {
   const input = $(`#${target}Search`);
-  if (target === 'exp') { ui.expQ = value; $('#expList').innerHTML = expenseListHtml(); }
-  else { ui.dailyQ = value; $('#dailyList').innerHTML = dailyListHtml(); }
+  ui.expQ = value;
+  $('#expList').innerHTML = expenseListHtml();
   if (!input) return;
   if (input.value !== value) input.value = value;
   input.closest('.search-box').classList.toggle('on', !!value.trim());
@@ -3218,12 +3201,11 @@ function setSearch(target, value, focus) {
 }
 document.addEventListener('input', (e) => {
   if (e.target.id === 'expSearch') setSearch('exp', e.target.value);
-  if (e.target.id === 'dailySearch') setSearch('daily', e.target.value);
 });
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && (e.target.id === 'expSearch' || e.target.id === 'dailySearch') && e.target.value) {
+  if (e.key === 'Escape' && e.target.id === 'expSearch' && e.target.value) {
     e.stopPropagation();
-    setSearch(e.target.id === 'expSearch' ? 'exp' : 'daily', '', true);
+    setSearch('exp', '', true);
   }
 }, true);
 
