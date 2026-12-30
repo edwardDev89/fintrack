@@ -1996,6 +1996,7 @@ function budgetHowHtml() {
       <div><dt>Leftover</dt><dd>Income + carried over − spent<br>${M(t.income)} ${t.carried < 0 ? '−' : '+'} ${M(Math.abs(t.carried))} − ${M(t.spent)} = <b>${M(t.left)}</b></dd></div>
       <div><dt>Carried over</dt><dd>Each month's leftover moves into the next month automatically, so it works as a running buffer. Tap <b>Edit</b> next to it to adjust it, e.g. after moving some into investments. It's a budgeting view only and doesn't change your net worth.</dd></div>
       <div><dt>Savings rate</dt><dd>(Income − spent) ÷ income${rate != null ? ` = <b>${rate}%</b>` : ''}. Carried-over money isn't counted, so it shows how much of this month's income you kept.</dd></div>
+      <div><dt>Daily spending</dt><dd>Everything you add with the quick-add bar at the top is listed in Expenses → <b>Daily</b>, by day, and counts in Spent${t.daily > 0 ? ` (${M(t.daily)} this month)` : ''}.</dd></div>
       <div><dt>Installments and loans</dt><dd>Installments appear every month (e.g. 4/12) until the last payment, and what's left counts as debt. Loan repayments come from your loans under Loans, below.</dd></div>
     </dl></div>`;
 }
@@ -2144,6 +2145,8 @@ function workoutHtml() {
 // and calories eaten give today's calorie and macro targets. Your burn (TDEE) starts from a lean-mass
 // formula; after a few logged weeks it is measured from what you ate and how your weight moved.
 const KCAL_KG = 7700;
+// The spreadsheet's 3,500 kcal per lb, in kg (used for the measured burn).
+const KCAL_LB_KG = 3500 * 2.20462;
 const N_GOALS = [['cut', 'Lose fat'], ['maint', 'Maintain'], ['bulk', 'Build muscle']];
 const avgOf = (a) => a.reduce((s, x) => s + x, 0) / a.length;
 const kcalFmt = (v) => Math.round(v).toLocaleString('en-US');
@@ -2201,13 +2204,22 @@ function nPlan() {
     const p = weeks[i - 1];
     const wk = { n: i + 1, from, days, w: ws.length ? avgOf(ws) : null, nw: ws.length, k: ks.length ? avgOf(ks) : null, nk: ks.length };
     wk.change = p && p.w != null && wk.w != null ? wk.w - p.w : null;
-    // Measured burn (finished weeks only): what you ate a day, plus the energy of the weight you lost (or minus what you gained).
-    wk.done = dayAdd(from, 6) < today;
-    wk.burn = wk.done && wk.change != null && p.nw >= 2 && wk.nw >= 2 && wk.nk >= 4 ? wk.k - (wk.change * KCAL_KG) / 7 : null;
     weeks.push(wk);
   }
-  const burns = weeks.filter((w) => w.burn != null).map((w) => w.burn);
-  const measured = burns.length >= 2 ? avgOf(burns.slice(-4)) : null;
+  // Measured burn, the same way as the nutrition spreadsheet: each week's estimate is the average calories eaten plus
+  // the energy of the weight lost since the previous week's average (week 1 compares with your start weight),
+  // spread over the days you logged calories. From week 2 on it's the running average of all weekly estimates.
+  // It's used once 4+ weeks have weigh-ins, taking the second-to-last of those weeks (the last complete one).
+  let prevW = S.weight;
+  const ests = [];
+  weeks.forEach((wk, i) => {
+    const est = wk.w != null && wk.nk > 0 ? wk.k - ((wk.w - prevW) * KCAL_LB_KG) / wk.nk : null;
+    if (wk.w != null) prevW = wk.w;
+    if (i > 0 && est != null) ests.push(est);
+    wk.burn = i === 0 ? est : ests.length ? avgOf(ests) : weeks[i - 1].burn;
+  });
+  const wWeeks = weeks.filter((w) => w.w != null);
+  const measured = wWeeks.length > 3 && wWeeks[wWeeks.length - 2].burn != null ? wWeeks[wWeeks.length - 2].burn : null;
   const past = [...W].filter(([d]) => d <= today), recent = past.filter(([d]) => dayDiff(d, today) < 7).map(([, v]) => v);
   const weight = recent.length ? avgOf(recent) : past.length ? past[past.length - 1][1] : S.weight;
   const f = S.sex === 'f';
@@ -2282,7 +2294,7 @@ function nutritionHtml() {
   let note = '';
   if (p.next != null && Math.abs(p.next - p.target) >= 50) {
     note = `<div class="n-apply"><span>Your logs say your burn is <b>${k(r10(p.measured))}</b> → new target <b>${k(p.next)}</b> (now ${kcalFmt(p.target)})</span><button class="btn btn-primary" data-action="n-apply">Update</button></div>`;
-  } else if (p.measured == null) note = '<p class="fire-note">After 3 weeks of logs (2+ weigh-ins and 4+ days of calories a week), FinHealth measures your real burn and offers to update it.</p>';
+  } else if (p.measured == null) note = '<p class="fire-note">Once you have 4 weeks of weigh-ins and calories, FinHealth measures your real burn and offers to update it.</p>';
   else note = '<p class="fire-note">Your burn matches your logs. Check back every 3–4 weeks.</p>';
   if (N.undo) note += `<p class="fire-note">Updated from your logs · <button class="link" data-action="n-revert">Revert to ${k(N.undo.tdee || r10(p.formula))}</button></p>`;
   html += `<div class="n-sec"><h4>Your burn (TDEE)</h4><div class="fire-lines">
@@ -2319,11 +2331,11 @@ function nutritionHtml() {
 function nHowHtml(p) {
   const S = p.S, fl = S.sex === 'f', k = (v) => `${kcalFmt(v)} kcal`;
   return `<div class="fire-how n-how"><dl>
-        <div><dt>Your burn (TDEE)</dt><dd>It starts from your lean mass: (370 + 21.6 × ${fmtNum(Math.round(p.weight * (1 - S.bf / 100) * 10) / 10)} kg lean) × ${fl ? '1.55' : '1.5'} ≈ <b>${k(r10(p.formula))}</b>. After 3 weeks of logs FinHealth measures it: calories you ate a day + weight lost × 7,700 kcal ÷ 7, averaged over your last 4 weeks.</dd></div>
+        <div><dt>Your burn (TDEE)</dt><dd>It starts from your lean mass: (370 + 21.6 × ${fmtNum(Math.round(p.weight * (1 - S.bf / 100) * 10) / 10)} kg lean) × ${fl ? '1.55' : '1.5'} ≈ <b>${k(r10(p.formula))}</b>. That's your <i>estimate</i>. Once you have 4 weeks of weigh-ins, FinHealth measures your real burn the same way as the spreadsheet: each week, calories you ate a day + weight lost × 7,716 kcal ÷ the days you logged calories, then the average of all your weeks so far (the "burn" under Weeks). When it differs from the burn you use by 50 kcal or more, tap <b>Update</b>; <b>Revert</b> brings the old one back.</dd></div>
         <div><dt>Daily target</dt><dd>Burn ${p.adj < 0 ? '−' : '+'} ${k(Math.abs(p.adj))} for ${nRateText(p)} (1 kg of body weight ≈ 7,700 kcal). Never below ${k(p.floor)}.</dd></div>
         <div><dt>Pace</dt><dd>Suggested from your body fat: cut 0.3–0.7% of your weight a week (slower when you're leaner), or build muscle at ${fl ? '0.125–0.25' : '0.25–0.375'}% a week (faster for beginners). Above ${fl ? 30 : 20}% body fat, cutting comes first. You can set your own pace in Edit.</dd></div>
         <div><dt>Macros</dt><dd>Protein ${fmtNum(p.pm)} g per kg of body weight (${Math.round(p.pRange[0])}–${Math.round(p.pRange[1])} g is fine), fat ${Math.round(p.fatPct * 100)}% of calories, and carbs make up the rest.</dd></div>
-        <div><dt>Tips</dt><dd>Weigh in every morning after the toilet and before eating. Daily weight jumps around; only the weekly average matters. Don't eat back exercise calories, because your activity is already in your burn. When FinHealth offers a new burn from your logs (every 3–4 weeks), tap Update; Revert brings the old one back.</dd></div>
+        <div><dt>Tips</dt><dd>Weigh in every morning after the toilet and before eating. Daily weight jumps around; only the weekly average matters. Don't eat back exercise calories, because your activity is already in your burn. Log calories on as many days as you can: the measured burn divides by the days you logged.</dd></div>
       </dl></div>`;
 }
 
