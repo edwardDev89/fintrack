@@ -422,13 +422,15 @@
   .n-pill.cut { color: var(--neg); } .n-pill.bulk { color: var(--pos); }
   .n-big { font-size: 32px; font-weight: 700; letter-spacing: -.03em; margin: 6px 0 2px; font-variant-numeric: tabular-nums; }
   .n-big small { font-size: 14px; font-weight: 500; letter-spacing: 0; color: var(--muted); }
+  .n-today .bar { margin: 12px 0 10px; }
   .n-sub { display: flex; justify-content: space-between; font-size: 12.5px; color: var(--muted); }
+  .n-mhead { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin: 18px 2px 8px; font-size: 11.5px; color: var(--muted); }
   .n-sub .link { font-size: 12.5px; }
-  .n-macros { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 14px; }
+  .n-macros { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
   .n-macros > div { padding: 10px; border-radius: 12px; background: var(--surface); }
   .n-macros b { display: block; font-size: 17px; font-variant-numeric: tabular-nums; }
-  .n-macros span { font-size: 11px; color: var(--muted); }
-  .n-macros small { display: block; font-size: 10.5px; color: var(--muted); }
+  .n-macros span { display: block; font-size: 12px; font-weight: 600; color: var(--text-2); margin-bottom: 2px; }
+  .n-macros small { display: block; font-size: 10.5px; line-height: 1.35; color: var(--muted); }
   .n-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 14px; }
   .n-btns .btn { justify-content: center; }
   .n-btns svg.i { width: 16px; height: 16px; }
@@ -2192,15 +2194,16 @@ function nutritionHtml() {
   }
   const S = p.S, k = (v) => `${kcalFmt(v)} kcal`;
   let html = head(`${N_GOALS.find(([g]) => g === S.goal)[1]} · week ${p.weeks.length} · since ${esc(fmtDay(S.start, { day: 'numeric', month: 'short' }))}`,
-    `<button class="btn btn-ghost" data-action="n-setup">${I.edit}Edit</button><button class="btn btn-primary" data-action="n-log">${I.plus}Log</button>`);
+    `<button class="btn btn-ghost" data-action="n-setup">${I.edit}Edit</button>`);
   const left = p.target - p.eaten, todayW = p.W.get(p.today);
-  const macro = (name, g, sub) => `<div><b>${Math.round(g)}g</b><span>${name}</span>${sub ? `<small>${sub}</small>` : ''}</div>`;
+  const macro = (name, g, why, how) => `<div><b>${Math.round(g)}g</b><span>${name}</span><small>${why}</small><small>${how}</small></div>`;
   html += `<div class="n-today">
       <div class="n-top"><span class="n-lbl">Today</span><span class="n-pill ${p.rate < 0 ? 'cut' : p.rate > 0 ? 'bulk' : ''}">${nPhase(p)} · ${nRateText(p)}</span></div>
       <div class="n-big">${kcalFmt(p.target)} <small>kcal target</small></div>
       ${bar(p.eaten / p.target, p.eaten > p.target ? 'over' : 'ok')}
       <div class="n-sub"><button class="link" data-action="n-day" data-date="${p.today}">Eaten ${kcalFmt(p.eaten)}</button><span>${left >= 0 ? `${kcalFmt(left)} left` : `<span class="neg">${kcalFmt(-left)} over</span>`}</span></div>
-      <div class="n-macros">${macro('Protein', p.protein, `${Math.round(p.pRange[0])}–${Math.round(p.pRange[1])}g ok`)}${macro('Fat', p.fat)}${macro('Carbs', p.carbs)}</div>
+      <div class="n-mhead"><span class="n-lbl">Daily targets</span><span>to reach ${kcalFmt(p.target)} kcal</span></div>
+      <div class="n-macros">${macro('Protein', p.protein, 'Keeps muscle', `${Math.round(p.pRange[0])}–${Math.round(p.pRange[1])}g ok`)}${macro('Fat', p.fat, 'For hormones', `${Math.round(p.fatPct * 100)}% of kcal`)}${macro('Carbs', p.carbs, 'For energy', 'The rest')}</div>
       ${S.goal === 'bulk' && p.rate < 0 ? `<p class="fire-note">At ${fmtNum(S.bf)}% body fat, cutting first works better; you'll build muscle more leanly afterwards. Set a weekly change in Edit to bulk anyway.</p>` : ''}
       ${p.floored ? `<p class="fire-note">Your target is at the safe minimum (${kcalFmt(p.floor)} kcal). Consider a slower pace.</p>` : ''}
       <div class="n-btns"><button class="btn btn-ghost" data-action="n-log">${hIco('scale')}${todayW != null ? `${fmtNum(todayW)} kg today` : 'Weigh in'}</button><button class="btn btn-primary" data-action="n-log" data-focus="kcal">${I.plus}Calories</button></div>
