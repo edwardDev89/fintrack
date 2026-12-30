@@ -415,7 +415,17 @@
   .h-seg { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; max-width: 360px; margin-bottom: 20px; background: var(--surface-2); border-radius: 999px; }
   .h-seg button { border: 0; background: transparent; color: var(--muted); font: inherit; font-weight: 600; padding: 7px 10px; border-radius: 999px; cursor: pointer; transition: background-color .15s, color .15s; }
   .h-seg button[aria-pressed="true"] { background: var(--surface); color: var(--text); box-shadow: 0 1px 3px rgba(0, 0, 0, .1); }
-  .h-seg.three { grid-template-columns: repeat(3, 1fr); max-width: 420px; }
+  .n-setup b { font-size: 15px; }
+  .n-setup p { margin: 6px 0 12px; font-size: 13px; color: var(--text-2); }
+  .w-checks { margin-top: 22px; }
+  .w-chk { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px; border: 0; border-radius: 14px; background: var(--surface-2); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+  .w-chk .h-ico { background: var(--surface); }
+  .w-chk-t { flex: 1; min-width: 0; }
+  .w-chk-t b { display: block; font-size: 14px; }
+  .w-chk-t small { font-size: 12px; color: var(--muted); }
+  .w-chk svg.chev { width: 18px; height: 18px; color: var(--muted); transition: transform .15s; }
+  .w-chk[aria-expanded="true"] svg.chev { transform: rotate(180deg); }
+  .w-chk-add { display: flex; justify-content: flex-end; margin: 10px 0 2px; }
   .n-today { padding: 16px; border-radius: 16px; background: var(--surface-2); margin-bottom: 18px; }
   .n-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
   .n-lbl, .n-sec h4 { font-size: 11.5px; font-weight: 650; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
@@ -775,7 +785,7 @@ const monthDiff = (a, b) => { const [ay, am] = a.split('-').map(Number), [by, bm
 function defaultState() {
   return {
     version: 2,
-    settings: { currency: 'MYR', theme: document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light', hidden: [], name: '', daily: false, health: false, open: [], collapsed: [], order: CARD_KEYS.slice(), sort: { ...DEFAULT_SORT }, privacy: false, finSide: 'budget' },
+    settings: { currency: 'MYR', theme: document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light', hidden: [], name: '', daily: false, health: false, open: [], collapsed: [], order: CARD_KEYS.slice(), sort: { ...DEFAULT_SORT }, privacy: false, finSide: 'budget', checksOpen: false },
     categories: DEFAULT_CATEGORIES.map((name) => ({ id: uid(), name })),
     portfolioGoal: 0,
     installments: [],
@@ -818,6 +828,7 @@ function normalize(d) {
   for (const k of Object.keys(DEFAULT_SORT)) if (sortOpts(k).some((o) => o[0] === so[k])) out.settings.sort[k] = so[k];
   out.settings.privacy = s.privacy === true;
   out.settings.finSide = s.finSide === 'wealth' ? 'wealth' : 'budget';
+  out.settings.checksOpen = s.checksOpen === true;
   if (Array.isArray(d.categories)) out.categories = objs(d.categories).map((c) => ({ id: id(c.id), name: str(c.name, 'Unnamed') }));
   out.portfolioGoal = num(d.portfolioGoal);
   out.daily = objs(d.daily).filter((e) => DATE_RE.test(e.date))
@@ -2060,13 +2071,27 @@ function hSpark(it, list) {
 }
 const hHeadActions = (list, id) => actions(list, id);
 
-function checksHtml() {
-  const H = state.health;
+// Checks sit at the bottom of Wellness as one summary row (items, anything out of range, last reading); tap to open the list.
+function checksSection() {
+  const H = state.health, open = state.settings.checksOpen;
+  const latest = (it) => { const l = hEntries(it.id); return l[l.length - 1]; };
+  const outN = H.items.filter((it) => { const last = latest(it), st = last && hStatus(it, last.value); return st && st[0] === 'out'; }).length;
+  const ranged = H.items.some((it) => latest(it) && hStatus(it, latest(it).value));
   const all = H.entries.map((e) => e.date).sort();
-  const sub = H.items.length ? `${H.items.length} item${H.items.length === 1 ? '' : 's'}${all.length ? ` · last reading ${esc(fmtDay(all[all.length - 1], { day: 'numeric', month: 'short', year: 'numeric' }))}` : ''}` : 'The check-up results you want to follow';
-  const head = `<div class="panel-head"><div><h3>Health checks</h3><p>${sub}</p></div><div class="chips">
-    <button class="btn btn-primary" data-action="add" data-list="hitems">${I.plus}Item</button></div></div>`;
-  if (!H.items.length) return head + emptyList('Add items like <b>LDL cholesterol</b> or <b>fasting glucose</b>, pick an icon and copy the target range from your lab report.');
+  const bits = [];
+  if (outN) bits.push(`<span class="h-st out">⚠ ${outN} out of range</span>`);
+  else if (ranged) bits.push('<span class="h-st ok">✓ all in range</span>');
+  if (all.length) bits.push(`last ${esc(fmtDay(all[all.length - 1], { day: 'numeric', month: 'short' }))}`);
+  const title = H.items.length ? `${H.items.length} item${H.items.length === 1 ? '' : 's'}` : 'No checks yet';
+  const sub = H.items.length ? bits.join(' · ') || 'Tap to see them' : 'Add one';
+  const list = !open ? '' : `<div class="w-chk-add"><button class="btn btn-primary" data-action="add" data-list="hitems">${I.plus}Item</button></div>` +
+    (H.items.length ? checksListHtml() : emptyList('Add items like <b>LDL cholesterol</b> or <b>fasting glucose</b>, pick an icon and copy the target range from your lab report.'));
+  return `<div class="n-sec w-checks"><h4>Checks</h4>
+      <button type="button" class="w-chk" data-action="checks-toggle" aria-expanded="${open}"><span class="h-ico">${hIco('flask')}</span>
+        <span class="w-chk-t"><b>${title}</b><small>${sub}</small></span>${I.chev}</button>${list}</div>`;
+}
+function checksListHtml() {
+  const H = state.health;
   const itemRow = (it) => {
     const list = hEntries(it.id), last = list[list.length - 1], open = ui.hOpen === it.id;
     const st = last ? hStatus(it, last.value) : null;
@@ -2087,7 +2112,7 @@ function checksHtml() {
     }
     return html;
   };
-  return head + `<ul class="list h-list">${H.items.map(itemRow).join('')}</ul>`;
+  return `<ul class="list h-list">${H.items.map(itemRow).join('')}</ul>`;
 }
 
 function workoutHtml() {
@@ -2224,10 +2249,11 @@ function nChart(p) {
 
 function nutritionHtml() {
   const p = nPlan();
-  const head = (sub, btns) => `<div class="panel-head"><div><h3>Nutrition</h3><p>${sub}</p></div><div class="chips">${btns}</div></div>`;
+  const head = (sub, btns) => `<div class="panel-head"><div><h3>Wellness</h3><p>${sub}</p></div><div class="chips">${btns}</div></div>`;
   if (!p) {
-    return head('Calorie and macro targets that adapt to you', `<button class="btn btn-primary" data-action="n-setup">Set up</button>`) +
-      emptyList('Log your weight each morning and the calories you eat. FinHealth works out how much to eat to <b>lose fat</b>, <b>maintain</b> or <b>build muscle</b>, then checks your real burn from your weight trend every week and fine-tunes your target.');
+    return head('Nutrition targets and your health checks', '') +
+      `<div class="n-today n-setup"><b>Nutrition</b><p>Log your weight each morning and the calories you eat. FinHealth works out how much to eat to <b>lose fat</b>, <b>maintain</b> or <b>build muscle</b>, then checks your real burn from your weight trend every week and fine-tunes your target.</p>
+        <button class="btn btn-primary" data-action="n-setup">Set up nutrition</button></div>`;
   }
   const S = p.S, k = (v) => `${kcalFmt(v)} kcal`;
   let html = head(`${N_GOALS.find(([g]) => g === S.goal)[1]} · week ${p.weeks.length} · since ${esc(fmtDay(S.start, { day: 'numeric', month: 'short' }))}`,
@@ -2383,11 +2409,12 @@ function nDay(date) {
   });
 }
 
+// Health: Wellness (nutrition, then your checks folded into one row) and Workout.
 PANELS.health = () => {
-  const tab = ['work', 'food'].includes(ui.hTab) ? ui.hTab : 'checks';
+  const tab = ui.hTab === 'work' ? 'work' : 'well';
   const b = (k, name) => `<button type="button" role="tab" data-action="h-tab" data-tab="${k}" aria-pressed="${tab === k}">${name}</button>`;
-  return `<div class="h-seg three" role="tablist" aria-label="Health sections">${b('checks', 'Checks')}${b('work', 'Workout')}${b('food', 'Nutrition')}</div>` +
-    (tab === 'work' ? workoutHtml() : tab === 'food' ? nutritionHtml() : checksHtml());
+  return `<div class="h-seg" role="tablist" aria-label="Health sections">${b('well', 'Wellness')}${b('work', 'Workout')}</div>` +
+    (tab === 'work' ? workoutHtml() : nutritionHtml() + checksSection());
 };
 
 // Logs one dated value for a single item (opened from that item's row).
@@ -3070,6 +3097,7 @@ document.addEventListener('click', (e) => {
     case 'go': go(b.dataset.page); break;
     case 'h-tab': ui.hTab = b.dataset.tab; renderPanel('health'); break;
     case 'h-open': ui.hOpen = ui.hOpen === id ? null : id; renderPanel('health'); break;
+    case 'checks-toggle': state.settings.checksOpen = !state.settings.checksOpen; save(); renderPanel('health'); break;
     case 'h-value': addValue(id); break;
     case 'n-setup': nSetup(); break;
     case 'n-log': nLog(b.dataset.focus); break;
