@@ -1344,10 +1344,10 @@ function renderCards(keys) {
     <div class="stat-foot">
       <button class="card-toggle" data-action="toggle-card" data-key="${k}" aria-expanded="${isOpen(k)}">${icon}${isOpen(k) ? hideLabel : showLabel}${I.chev}</button>${peek}
     </div>`;
-  const goTo = { port: '', debt: 'debtsSection' };
+  const goTo = { port: ['wealth', ''], debt: ['budget', 'debtsSection'] };
   const card = (k, cls, label, color, value, sub, foot, body, title) => `
     <div class="card stat ${cls}${isOpen(k) ? ' open' : ''}" data-card="${k}">
-      <div class="stat-label"><i class="dot" style="background:var(${color})"></i>${label}${k in goTo ? `<a class="stat-go" href="#finance" data-action="fin-open" data-side="wealth" data-anchor="${goTo[k]}">Open${I.right}</a>` : ''}</div>
+      <div class="stat-label"><i class="dot" style="background:var(${color})"></i>${label}${goTo[k] ? `<a class="stat-go" href="#finance" data-action="fin-open" data-side="${goTo[k][0]}" data-anchor="${goTo[k][1]}">Open${I.right}</a>` : ''}</div>
       <div class="stat-value" title="${priv ? '' : esc(title || '')}">${value}</div>
       <div class="stat-sub">${sub}</div>
       ${foot}
@@ -1898,7 +1898,7 @@ function updatedTag(ts) {
   return `<span class="${d > 30 ? 'upd-old' : ''}">updated ${when}</span>`;
 }
 
-// Debts sit on the Wealth side (their balances are part of net worth); their repayments still count in Budget.
+// Debts sit at the bottom of Budget: balances still owed, with monthly repayments that count as spending.
 function debtsHtml(m, t) {
   const debts = sortList('debts', m.debts, DEBT_GET);
   const debtSub = `${esc(money(t.debt - t.instOwed))} outstanding · ${esc(money(t.payments))}/mo` +
@@ -1906,9 +1906,9 @@ function debtsHtml(m, t) {
   return `<div class="section" id="debtsSection">${panelHead('Debts', debtSub, 'debts', 'Add debt', '', debts.length > 1 ? 'debts' : '')}
     ${debts.length ? `<ul class="list" data-sort="debts">${debts.map((d) => row('debts', d.id, d.name,
       `<span class="badge">${esc(d.type)}</span>${d.monthlyPayment > 0 ? `<span>${esc(money(d.monthlyPayment))}/mo${d.balance > 0 ? ` · paid off ≈ ${esc(monthLabel(payoffMonth(d)))}` : ''}</span>` : ''}`,
-      esc(money(d.balance)))).join('')}</ul>` : emptyList('No debts. Nice! Add loans or credit card balances here. Monthly repayments count as spending in Budget.')}</div>`;
+      esc(money(d.balance)))).join('')}</ul>` : emptyList('No debts. Nice! Add loans or credit card balances here. Monthly repayments count as spending.')}</div>`;
 }
-// Finance: one page with two sides. Wealth = what you own and owe (assets, debts, FIRE); Budget = money in and out this month.
+// Finance: one page with two sides. Wealth = assets, net worth and FIRE; Budget = money in and out this month, plus debts.
 function openFin(side, anchor) {
   state.settings.finSide = side;
   save();
@@ -1960,7 +1960,7 @@ const PANELS = {
       (items.length ? `<ul class="list" data-sort="assets">${items.map((a) => row('assets', a.id, a.name,
         `<span class="badge">${esc(a.type)}</span>${a.capital > 0 ? `<span>capital ${esc(money(a.capital))}</span>` : ''}${a.updatedAt ? updatedTag(a.updatedAt) : ''}${t.portfolio > 0 ? `<span>${((a.value / t.portfolio) * 100).toFixed(1)}% of portfolio</span>` : ''}`,
         esc(money(a.value)) + (a.capital > 0 ? `<small class="gain ${a.value < a.capital ? 'neg' : 'pos'}">${esc(gainText(a.value - a.capital, ((a.value - a.capital) / a.capital) * 100))}</small>` : ''))).join('')}</ul>`
-        : emptyList('No assets yet. Add cash, savings accounts, stocks, crypto, EPF and more.')) + debtsHtml(m, t) + fireSection();
+        : emptyList('No assets yet. Add cash, savings accounts, stocks, crypto, EPF and more.')) + fireSection();
   },
   expenses() {
     const m = cur(), t = totals(ui.month);
@@ -1999,12 +1999,7 @@ const PANELS = {
     const hasItems = expenseGroups().some((g) => g[2].length);
     const expenses = `<div class="section">${hasItems ? searchBox('exp', ui.expQ, 'Search expenses', expenseGroups().some((g) => g[2].length > 1) ? 'expenses' : '') : ''}<div id="expList">${expenseListHtml()}</div></div>`;
 
-    // Loan repayments count as spending; the loans themselves are edited on the Wealth side.
-    const paying = m.debts.filter((d) => d.monthlyPayment > 0);
-    const loans = paying.length ? `<div class="section"><ul class="list"><li class="row link-row" data-action="fin-open" data-side="wealth" data-anchor="debtsSection" title="Edit your loans in Wealth → Debts">
-        <div class="row-main"><div class="row-title">Loan repayments</div><div class="row-sub"><span>${paying.map((d) => esc(d.name)).join(', ')}</span><span>edit in Wealth → Debts</span></div></div>
-        <div class="row-value">${esc(money(t.payments))}</div></li></ul></div>` : '';
-    return box + (state.settings.daily ? dailySection() : '') + head + expenses + loans;
+    return box + (state.settings.daily ? dailySection() : '') + head + expenses + debtsHtml(m, t);
   }
 };
 
@@ -2017,7 +2012,7 @@ function budgetHowHtml() {
       <div><dt>Leftover</dt><dd>Income + carried over − spent<br>${M(t.income)} ${t.carried < 0 ? '−' : '+'} ${M(Math.abs(t.carried))} − ${M(t.spent)} = <b>${M(t.left)}</b></dd></div>
       <div><dt>Carried over</dt><dd>Each month's leftover moves into the next month automatically, so it works as a running buffer. Tap <b>Edit</b> next to it to adjust it, e.g. after moving some into investments. It's a budgeting view only and doesn't change your net worth.</dd></div>
       <div><dt>Savings rate</dt><dd>(Income − spent) ÷ income${rate != null ? ` = <b>${rate}%</b>` : ''}. Carried-over money isn't counted, so it shows how much of this month's income you kept.</dd></div>
-      <div><dt>Installments and loans</dt><dd>Installments appear every month (e.g. 4/12) until the last payment, and what's left counts as debt. Loan repayments come from your loans in Wealth → Debts.</dd></div>
+      <div><dt>Installments and loans</dt><dd>Installments appear every month (e.g. 4/12) until the last payment, and what's left counts as debt. Loan repayments come from your loans under Debts, below.</dd></div>
     </dl></div>`;
 }
 
@@ -3182,7 +3177,7 @@ document.addEventListener('click', (e) => {
       save(); $('#expList').innerHTML = expenseListHtml();
       break;
     case 'clear-search': setSearch(b.dataset.target, '', true); break;
-    case 'update-loans': openFin('wealth', 'debtsSection'); break;
+    case 'update-loans': openFin('budget', 'debtsSection'); break;
     case 'fin-open': openFin(b.dataset.side, b.dataset.anchor); break;
     case 'fin-side': state.settings.finSide = b.dataset.side; save(); renderPanel('finance'); break;
     case 'toggle-series': {
