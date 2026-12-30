@@ -1503,6 +1503,7 @@ function fireHow(p) {
       <summary>How FIRE works</summary>
       <dl>
         <div><dt>FIRE number</dt><dd><code>yearly spending ÷ withdrawal rate</code><br>${esc(money(yearly))} ÷ ${F.swr}% = <b>${esc(money(p.target))}</b> (about ${Math.round(100 / F.swr)}× your yearly spending). With this much invested, taking out ${F.swr}% a year should last 30+ years.</dd></div>
+        <div><dt>Withdrawal rate</dt><dd>The share of your invested money you take out each year to live on. A lower rate needs a bigger FIRE number but is less likely to run out: 4% suits about 30 years of retirement, 3–3.5% if you retire very early.</dd></div>
         <div><dt>FIRE age</dt><dd>When your invested money reaches the FIRE number. It grows by your return minus inflation (${F.ret}% − ${F.infl}% ≈ ${real}% a year) plus the ${esc(money(p.invest))} you invest each month.</dd></div>
         <div><dt>Lean and Fat FIRE</dt><dd>The same, for a simpler life (70% of your spending) or a more comfortable one (150%).</dd></div>
         <div><dt>EPF</dt><dd>Counted in your invested money, but it unlocks at ${EPF_AGE}. Retiring earlier means having enough outside EPF to cover the years until then.</dd></div>
