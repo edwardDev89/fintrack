@@ -185,7 +185,11 @@
   .stat-go:hover { background: var(--surface-2); }
   .stat-go svg.i { width: 14px; height: 14px; }
   button.stat-go { border: 0; background: transparent; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
-  .stats > .stat.goals-card { flex-basis: 100%; }
+  .stats > .stat.goals-card, .stats > .stat.notes-card { flex-basis: 100%; }
+  .notes-card .list { margin-top: 6px; }
+  .notes-card .stat-sub { margin: 8px 0 2px; }
+  .note-copy { height: 30px; padding: 0 12px; font-size: 12px; }
+  .warn-text { color: var(--warn); }
   .goals-card .stat-sub { margin: 6px 0 2px; }
   .goals-card .bar { margin: 8px 0 4px; }
   .backup-banner { display: flex; align-items: center; gap: 10px; padding: 10px 10px 10px 14px; margin: 0 0 14px; border-radius: 14px; background: var(--surface); border: 1px solid var(--border); font-size: 13px; font-weight: 560; }
@@ -629,7 +633,7 @@ const DATE_RE = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
 const GOAL_KINDS = { do: 'Year goal', buy: 'Spend goal' };
 const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
 const NEW_OPTION = '__new__';
-const CARD_KEYS = ['net', 'port', 'debt', 'goals'];
+const CARD_KEYS = ['net', 'port', 'debt', 'goals', 'notes'];
 // Sort choices per list. "custom" keeps the order you set by press-and-hold dragging.
 const SORT_OPTS = {
   list: [['big', 'Biggest first'], ['az', 'A–Z'], ['custom', 'Custom', 'drag to arrange']],
@@ -714,6 +718,7 @@ function defaultState() {
     installments: [],
     daily: [],
     wishlist: {},
+    notes: [],
     health: { items: [], entries: [] },
     workout: { sets: [], exercises: [] },
     months: {}
@@ -773,6 +778,7 @@ function normalize(d) {
   const setIds = new Set(out.workout.sets.map((x) => x.id));
   out.workout.exercises = objs(ws.exercises).filter((x) => setIds.has(x.setId))
     .map((x) => ({ id: id(x.id), setId: x.setId, name: str(x.name, 'Exercise').slice(0, 60), sets: int(x.sets, 1, 20, 3), reps: int(x.reps, 1, 500, 10), max: optNum(x.max) }));
+  out.notes = objs(d.notes).map((n) => ({ id: id(n.id), label: str(n.label, 'Note').slice(0, 40), value: str(n.value).slice(0, 80) }));
   if (d.wishlist && typeof d.wishlist === 'object' && !Array.isArray(d.wishlist)) {
     for (const [y, items] of Object.entries(d.wishlist)) {
       if (!/^\d{4}$/.test(y)) continue;
@@ -1280,11 +1286,21 @@ function renderCards(keys) {
   const free = debtFreeMonth();
   const loansLeft = cur().debts.filter((d) => d.balance > 0 && d.monthlyPayment > 0).sort((a, b) => payoffMonth(a).localeCompare(payoffMonth(b)));
   const freeLine = free ? `<span>Debt-free ≈ <b>${esc(monthLabel(free))}</b>${loansLeft.length > 1 ? ` <span class="muted">· ${esc(loansLeft[0].name)} ≈ ${esc(monthLabel(payoffMonth(loansLeft[0])))}</span>` : ''}</span>` : '';
+  // DSR (debt service ratio) = monthly loan + installment payments ÷ net monthly income.
+  const commit = t.payments + t.instPay;
+  let dsrLine = '';
+  if (commit > 0 && t.income > 0) {
+    const dsr = (commit / t.income) * 100;
+    const [cls, word] = dsr < 40 ? ['pos', 'healthy'] : dsr <= 60 ? ['warn-text', 'watch'] : ['neg', 'high'];
+    dsrLine = `<span title="Debt service ratio: monthly loan and installment payments ÷ net monthly income"><b>DSR ${dsr.toFixed(1)}%</b> · <span class="${cls}">${word}</span> <span class="muted">· ${D(commit)} of ${D(t.income)} income</span></span>`;
+  } else if (commit > 0) {
+    dsrLine = '<span class="muted">DSR needs your income · <button class="link" data-action="edit-income">Add income</button></span>';
+  }
   const debt = card('debt', '', 'Debt', '--c3', D(t.debt),
-    `<span>${parts.join(' · ')}</span>${debtLine}${freeLine}${staleLine}`,
+    `<span>${parts.join(' · ')}</span>${dsrLine}${debtLine}${freeLine}${staleLine}`,
     debtFoot, '<div id="expenseDonut"></div>', money(t.debt));
 
-  const html = { net, port: portfolio, debt, goals: goalsCard() };
+  const html = { net, port: portfolio, debt, goals: goalsCard(), notes: notesCard() };
   $('#summary').innerHTML = state.settings.order.map((k) => html[k]).join('');
   if (isOpen('net')) renderTrend(keys);
   if (isOpen('port')) breakdown($('#assetDonut'), data.assets, 'Allocation by asset type', '', false);
@@ -1310,6 +1326,37 @@ function goalsCard() {
       <div class="stat-label"><i class="dot" style="background:var(--pos)"></i>${y} goals<button class="stat-go" data-action="add" data-list="wishlist">${I.plus}Add</button></div>
       <div class="stat-sub">${sub}</div>${list}
     </div>`;
+}
+
+// Reference numbers you want at hand (tax no., EPF no., policy numbers). Values hide with the privacy eye.
+function notesCard() {
+  const priv = state.settings.privacy;
+  const list = state.notes.length
+    ? `<ul class="list">${state.notes.map((n) => row('notes', n.id, '', '', `<button class="btn btn-ghost note-copy" data-action="copy-note" data-id="${esc(n.id)}">Copy</button>`, {
+      kicker: esc(n.label), titleHtml: priv ? '<span class="muted">••••••••</span>' : esc(n.value)
+    })).join('')}</ul>`
+    : '<div class="stat-sub"><span>Keep reference numbers handy, e.g. income tax no., EPF no. or policy numbers. Don\'t store passwords or PINs here.</span></div>';
+  return `<div class="card stat notes-card" data-card="notes">
+      <div class="stat-label"><i class="dot" style="background:var(--accent)"></i>Notes<button class="stat-go" data-action="add" data-list="notes">${I.plus}Add</button></div>${list}
+    </div>`;
+}
+function copyNote(id) {
+  const n = state.notes.find((x) => x.id === id);
+  if (!n) return;
+  const done = () => toast(`${n.label} copied`);
+  // Older browsers (or non-https pages) don't have the Clipboard API: copy through a hidden text box.
+  const fallback = () => {
+    const ta = document.createElement('textarea');
+    ta.value = n.value;
+    ta.setAttribute('readonly', '');
+    ta.style.cssText = 'position:fixed;opacity:0';
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand('copy'); done(); } catch (e) { toast('Could not copy', 'error'); }
+    ta.remove();
+  };
+  if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(n.value).then(done, fallback);
+  else fallback();
 }
 
 function toggleCard(k) {
@@ -1964,6 +2011,9 @@ const SCHEMAS = {
     { name: 'type', label: 'Type', type: 'select', options: DEBT_TYPES, value: 'Credit card' },
     { name: 'balance', label: 'Outstanding balance', type: 'number', required: true },
     { name: 'monthlyPayment', label: 'Monthly repayment', type: 'number', hint: 'Counted as spending each month.' }] },
+  notes: { noun: 'note', fields: () => [
+    { name: 'label', label: 'What is it?', required: true, placeholder: 'e.g. Income tax no., EPF member no.' },
+    { name: 'value', label: 'Value', required: true, placeholder: 'e.g. SG 1234567890', hint: 'Saved in your data and backups. Don\'t store passwords or PINs.' }] },
   wishlist: { noun: 'goal', fields: () => [
     { name: 'kind', label: 'Type', type: 'segment', value: 'do',
       options: [{ value: 'do', label: GOAL_KINDS.do }, { value: 'buy', label: GOAL_KINDS.buy }],
@@ -2005,6 +2055,7 @@ function getList(list) {
   if (list === 'wex') return state.workout.exercises;
   if (list === 'installments') return state.installments;
   if (list === 'daily') return state.daily;
+  if (list === 'notes') return state.notes;
   if (list === 'wishlist') { const y = wishYear(); return state.wishlist[y] || (state.wishlist[y] = []); }
   return cur()[list];
 }
@@ -2269,6 +2320,7 @@ function demoState() {
     };
   }
   s.portfolioGoal = 200000;
+  s.notes = [{ id: uid(), label: 'Income tax no.', value: 'SG 10234567080' }, { id: uid(), label: 'EPF member no.', value: '12345678' }];
   // A few small purchases per day for the last two months, up to today.
   const picks = [['Coffee', 9], ['Lunch', 15], ['Grab ride', 18], ['Parking', 4], ['Breakfast', 8], ['Snacks', 6], ['Bubble tea', 12], ['Dinner', 22]];
   const now = new Date();
@@ -2503,6 +2555,7 @@ document.addEventListener('click', (e) => {
     case 'edit-carry': editCarry(); break;
     case 'edit-goal': editGoal(); break;
     case 'toggle-wish': toggleWish(id); break;
+    case 'copy-note': copyNote(id); break;
     case 'manage-categories': manageCategories(); break;
     case 'close-modal': closeModal(); break;
   }
