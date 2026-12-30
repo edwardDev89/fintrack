@@ -434,7 +434,10 @@
   .w-bempty { font-size: 12.5px; margin: 10px 2px; }
   .panel-head h3 { display: flex; align-items: center; gap: 2px; }
   .w-bhead .stat-go { margin-right: -6px; }
-  .n-use, .fire-lines .ln .n-use { margin-left: 6px; font-size: 11px; font-weight: 650; color: var(--pos); white-space: nowrap; }
+  .fire-lines .ln .n-src { margin-left: 6px; padding: 1px 7px; border-radius: 999px; background: var(--surface-2); font-size: 11px; font-weight: 600; color: var(--text-2); }
+  .n-btns .n-done svg.i { color: var(--pos); }
+  .n-btns .n-due { color: var(--text-2); }
+  .n-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--warn); flex: none; }
   .n-info { margin: -6px 0; color: var(--muted); border: 0; background: transparent; }
   .n-info svg.i { width: 17px; height: 17px; }
   .n-how { background: transparent; font-size: 13.5px; }
@@ -812,7 +815,7 @@ function defaultState() {
     fire: { ...FIRE_DEFAULTS },
     health: { items: [], entries: [] },
     workout: { sets: [], exercises: [] },
-    nutrition: { setup: null, tdee: null, weightId: '', food: [] },
+    nutrition: { setup: null, tdee: null, undo: null, weightId: '', food: [] },
     months: {}
   };
 }
@@ -889,6 +892,8 @@ function normalize(d) {
       goal: ['cut', 'maint', 'bulk'].includes(ns.goal) ? ns.goal : 'cut', exp: ns.exp === 'int' ? 'int' : 'beg', rate: inRange(ns.rate, 0, 2, null), start: ns.start
     } : null,
     tdee: inRange(nu.tdee, 800, 8000, null),
+    // The burn used before the last Update, so Revert can bring it back (tdee null = the starting estimate).
+    undo: nu.undo && typeof nu.undo === 'object' ? { tdee: inRange(nu.undo.tdee, 800, 8000, null) } : null,
     weightId: str(nu.weightId),
     food: objs(nu.food).filter((f) => DATE_RE.test(f.date) && Number(f.kcal) >= 1)
       .map((f) => ({ id: id(f.id), date: f.date, kcal: Math.min(10000, Math.round(Number(f.kcal))) }))
@@ -2291,16 +2296,18 @@ function nutritionHtml() {
       <div class="n-macros">${macro('Protein', p.protein, 'Muscle', `${Math.round(p.pRange[0])}–${Math.round(p.pRange[1])}g ok`)}${macro('Fat', p.fat, 'Hormones', `${Math.round(p.fatPct * 100)}% of kcal`)}${macro('Carbs', p.carbs, 'Energy', 'The rest')}</div>
       ${S.goal === 'bulk' && p.rate < 0 ? `<p class="fire-note">At ${fmtNum(S.bf)}% body fat, cutting first works better; you'll build muscle more leanly afterwards. Set a weekly change in Edit to bulk anyway.</p>` : ''}
       ${p.floored ? `<p class="fire-note">Your target is at the safe minimum (${kcalFmt(p.floor)} kcal). Consider a slower pace.</p>` : ''}
-      <div class="n-btns"><button class="btn btn-ghost" data-action="n-log">${hIco('scale')}${todayW != null ? `${fmtNum(todayW)} kg today` : 'Weigh in'}</button><button class="btn btn-primary" data-action="n-log" data-focus="kcal">${I.plus}Calories</button></div>
+      <div class="n-btns"><button class="btn btn-ghost${todayW != null ? ' n-done' : ' n-due'}" data-action="n-log">${todayW != null ? `${I.check}${fmtNum(todayW)} kg today` : '<i class="n-dot"></i>Not weighed today'}</button><button class="btn btn-primary" data-action="n-log" data-focus="kcal">${I.plus}Calories</button></div>
     </div>`;
-  const N = state.nutrition, useTag = '<span class="n-use">✓ in use</span>';
-  let note;
-  if (p.next != null && Math.abs(p.next - p.target) >= 50) note = `<div class="n-apply"><span>New target from your logs: <b>${k(p.next)}</b> (now ${kcalFmt(p.target)})</span><button class="btn btn-primary" data-action="n-apply">Apply</button></div>`;
-  else if (p.measured == null) note = '<p class="fire-note">Your measured burn appears after 3 weeks of logs (2+ weigh-ins and 4+ days of calories each week).</p>';
-  else note = '<p class="fire-note">Your target is in line with your measured burn. Check back every 3–4 weeks.</p>';
+  // One burn number drives the target: the starting estimate until you tap Update, then your measured burn.
+  const N = state.nutrition;
+  let note = '';
+  if (p.next != null && Math.abs(p.next - p.target) >= 50) {
+    note = `<div class="n-apply"><span>Your logs say your burn is <b>${k(r10(p.measured))}</b> → new target <b>${k(p.next)}</b> (now ${kcalFmt(p.target)})</span><button class="btn btn-primary" data-action="n-apply">Update</button></div>`;
+  } else if (p.measured == null) note = '<p class="fire-note">After 3 weeks of logs (2+ weigh-ins and 4+ days of calories a week), FinHealth measures your real burn and offers to update it.</p>';
+  else note = '<p class="fire-note">Your burn matches your logs. Check back every 3–4 weeks.</p>';
+  if (N.undo) note += `<p class="fire-note">Updated from your logs · <button class="link" data-action="n-revert">Revert to ${k(N.undo.tdee || r10(p.formula))}</button></p>`;
   html += `<div class="n-sec"><h4>Your burn (TDEE)</h4><div class="fire-lines">
-      <div class="ln"><span>${N.tdee ? 'Measured burn (applied)' : 'Measured from your logs'}</span><b>${N.tdee ? `${k(N.tdee)}${useTag}` : p.measured != null ? k(r10(p.measured)) : '<span class="muted">not yet</span>'}</b></div>
-      <div class="ln"><span>Starting formula</span><b>${k(r10(p.formula))}${N.tdee ? ' <button class="link" data-action="n-reset">use this</button>' : useTag}</b></div>
+      <div class="ln"><span>Your burn <small class="n-src">${N.tdee ? 'from your logs' : 'estimate'}</small></span><b>${k(r10(p.burn))}</b></div>
       <div class="ln"><span>${p.rate < 0 ? 'Daily deficit' : p.rate > 0 ? 'Daily surplus' : 'Daily change'}</span><b>${p.adj ? `${p.adj > 0 ? '+' : '−'}${k(Math.abs(p.adj))}` : '0 kcal'}</b></div>
     </div>${note}</div>`;
   const chart = nChart(p);
@@ -2335,7 +2342,7 @@ function nHowHtml(p) {
         <div><dt>Daily target</dt><dd>Burn ${p.adj < 0 ? '−' : '+'} ${k(Math.abs(p.adj))} for ${nRateText(p)} (1 kg of body weight ≈ 7,700 kcal). Never below ${k(p.floor)}.</dd></div>
         <div><dt>Pace</dt><dd>Suggested from your body fat: cut 0.3–0.7% of your weight a week (slower when you're leaner), or build muscle at ${fl ? '0.125–0.25' : '0.25–0.375'}% a week (faster for beginners). Above ${fl ? 30 : 20}% body fat, cutting comes first. You can set your own pace in Edit.</dd></div>
         <div><dt>Macros</dt><dd>Protein ${fmtNum(p.pm)} g per kg of body weight (${Math.round(p.pRange[0])}–${Math.round(p.pRange[1])} g is fine), fat ${Math.round(p.fatPct * 100)}% of calories, and carbs make up the rest.</dd></div>
-        <div><dt>Tips</dt><dd>Weigh in every morning after the toilet and before eating. Daily weight jumps around; only the weekly average matters. Don't eat back exercise calories, because your activity is already in your burn. Apply a new target every 3–4 weeks.</dd></div>
+        <div><dt>Tips</dt><dd>Weigh in every morning after the toilet and before eating. Daily weight jumps around; only the weekly average matters. Don't eat back exercise calories, because your activity is already in your burn. When FinHealth offers a new burn from your logs (every 3–4 weeks), tap Update; Revert brings the old one back.</dd></div>
       </dl></div>`;
 }
 
@@ -3126,14 +3133,19 @@ document.addEventListener('click', (e) => {
     case 'n-day': nDay(b.dataset.date); break;
     case 'n-week': ui.nWeek = ui.nWeek === id ? null : id; renderPanel('health'); break;
     case 'n-apply': {
-      const p = nPlan();
-      if (p && p.measured != null) { state.nutrition.tdee = r10(p.measured); persist(); toast(`New target applied · ${kcalFmt(nPlan().target)} kcal`); }
+      const p = nPlan(), N = state.nutrition;
+      if (p && p.measured != null) { N.undo = { tdee: N.tdee }; N.tdee = r10(p.measured); persist(); toast(`Burn updated · target ${kcalFmt(nPlan().target)} kcal`); }
+      break;
+    }
+    case 'n-revert': {
+      const N = state.nutrition;
+      if (N.undo) { N.tdee = N.undo.tdee; N.undo = null; persist(); toast(`Burn reverted · target ${kcalFmt(nPlan().target)} kcal`); }
       break;
     }
     case 'n-how': { const p = nPlan(); if (p) showModal('How it works', nHowHtml(p)); break; }
     case 'fire-how': { const p = firePlan(); if (p && p.spend > 0) showModal('How FIRE works', fireHowHtml(p)); break; }
     case 'budget-how': showModal('How the budget works', budgetHowHtml()); break;
-    case 'n-reset': state.nutrition.tdee = null; persist(); toast('Back to the starting formula'); break;
+
     case 'sort-menu': openSortMenu(b); break;
     case 'set-sort': {
       const k = b.dataset.key, v = b.dataset.val;
