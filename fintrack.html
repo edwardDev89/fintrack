@@ -330,7 +330,7 @@
   .bd-stack i:last-child { border-top-right-radius: 99px; border-bottom-right-radius: 99px; }
   .breakdown.hovering .bd-stack i:not(.on), .breakdown.hovering li:not(.on) { opacity: .3; }
   .legend-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
-  .legend-list li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 10px; padding: 5px 8px; border-radius: 8px; font-size: 13px; transition: opacity .15s, background-color .15s; }
+  .legend-list li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 10px; padding: 5px 8px; font-size: 13px; transition: opacity .15s, background-color .15s; }
   .legend-list li:hover { background: var(--surface-2); }
   .legend-list .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-2); }
   .legend-list .pct { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
@@ -393,7 +393,8 @@
   input.switch:checked { background: var(--accent); }
   input.switch:checked::after { transform: translateX(18px); background: var(--bg); }
   input.switch:focus-visible { box-shadow: 0 0 0 3px var(--accent-soft); }
-  .link-row { cursor: pointer; border-radius: 10px; transition: background-color .15s; }
+  /* Tappable rows: a flat, square highlight on hover (no rounded pill). */
+  .link-row { cursor: pointer; transition: background-color .15s; }
   .link-row:hover { background: var(--surface-2); }
   .link-row .icon-btn { color: var(--muted); }
   .quick-add { display: grid; grid-template-columns: minmax(0, 1fr) 170px auto; gap: 8px; }
@@ -507,9 +508,8 @@
   .search-box.on .search-clear { visibility: visible; }
   .list-meta { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 2px 4px 6px; font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
   .xgroup { border-top: 1px solid var(--border); }
-  .xg-owed { display: flex; justify-content: space-between; gap: 10px; margin: 0 4px 6px 28px; padding: 8px 12px; border-radius: 10px; background: var(--surface-2); font-size: 12.5px; color: var(--muted); }
-  .xg-owed b { color: var(--text); font-variant-numeric: tabular-nums; }
-  .xgroup-head { display: flex; align-items: center; gap: 10px; width: 100%; padding: 12px 4px; border: 0; border-radius: 10px; background: transparent; color: var(--text); font: inherit; text-align: left; cursor: pointer; transition: background-color .15s; }
+  .xg-owed { margin: -4px 4px 4px 28px; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .xgroup-head { display: flex; align-items: center; gap: 10px; width: 100%; padding: 12px 4px; border: 0; border-radius: 0; background: transparent; color: var(--text); font: inherit; text-align: left; cursor: pointer; transition: background-color .15s; }
   button.xgroup-head:hover { background: var(--surface-2); }
   .xgroup-head svg.chev { width: 14px; height: 14px; color: var(--muted); flex: none; transition: transform .2s; }
   .xgroup.closed .xgroup-head svg.chev { transform: rotate(-90deg); }
@@ -1854,7 +1854,7 @@ function expenseListHtml() {
     const sortAttr = !q && k !== 'daily' ? ` data-sort="${{ once: 'expenses', inst: 'installments', loans: 'loans' }[k]}"` : '';
     // Loans and installments also show how much is still owed in total.
     const owed = k === 'loans' ? sum(items.map((x) => x.d), 'balance') : k === 'inst' ? items.reduce((n, x) => n + x.s.owed, 0) : 0;
-    const owedLine = owed > 0 ? `<div class="xg-owed"><span>Total outstanding</span><b>${esc(money(owed))}</b></div>` : '';
+    const owedLine = owed > 0 && items.length > 1 ? `<div class="xg-owed">Total outstanding ${esc(money(owed))}</div>` : '';
     const body = k === 'daily' ? dailyDaysHtml(items, q) : `${owedLine}<ul class="list xgroup-items"${sortAttr}>${items.map((x) => expenseRow(x, q)).join('')}</ul>`;
     return `<div class="xgroup${closed ? ' closed' : ''}" id="xg-${k}">${headEl}${closed ? '' : body}</div>`;
   }).join('');
