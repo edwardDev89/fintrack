@@ -181,9 +181,12 @@
   .stat.pressing { transform: scale(.985); transition: transform .4s ease-out, border-color .2s, box-shadow .2s; }
   .stat.lifted { position: relative; z-index: 5; cursor: grabbing; border-color: var(--border-strong); box-shadow: var(--shadow-lg), 0 0 0 1px var(--border-strong); }
   .stats.dragging > .stat:not(.lifted) { opacity: .65; transition: opacity .2s; }
-  .stat-go { margin-left: auto; display: inline-flex; align-items: center; gap: 1px; padding: 2px 6px 2px 9px; margin-right: -6px; border-radius: 999px; color: var(--text-2); font-size: 12px; font-weight: 600; text-decoration: none; transition: background-color .15s; }
+  /* Small text pills (Open ›, + Add): even padding, with the icons' built-in whitespace trimmed so both sides look equal. */
+  .stat-go { margin-left: auto; display: inline-flex; align-items: center; gap: 3px; padding: 4px 10px; margin-right: -10px; border-radius: 999px; color: var(--text-2); font-size: 12px; font-weight: 600; line-height: 1.2; text-decoration: none; transition: background-color .15s; }
   .stat-go:hover { background: var(--surface-2); }
-  .stat-go svg.i { width: 14px; height: 14px; }
+  .stat-go svg.i { width: 14px; height: 14px; flex: none; }
+  .stat-go svg.i:first-child { margin-left: -3px; }
+  .stat-go svg.i:last-child:not(:first-child) { margin-right: -4px; }
   button.stat-go { border: 0; background: transparent; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
   .stats > .stat.goals-card, .stats > .stat.notes-card, .stats > .stat.fire-card { flex-basis: 100%; }
   .stat-value small { font-size: 14px; font-weight: 500; letter-spacing: 0; color: var(--muted); }
@@ -335,7 +338,11 @@
   .empty-mini { display: grid; place-items: center; min-height: 140px; color: var(--muted); text-align: center; border: 1px dashed var(--border-strong); border-radius: 14px; padding: 16px; }
 
   /* Lists */
-  .panel-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 10px; flex-wrap: wrap; }
+  /* Title (with its ⓘ) and buttons share the first line; the subtitle sits underneath. Buttons drop to their own line only when they don't fit. */
+  .panel-head { display: flex; justify-content: space-between; align-items: center; column-gap: 12px; row-gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+  .panel-head > div:first-child { display: contents; }
+  .panel-head .chips { margin-left: auto; }
+  .panel-head > div:first-child > p { order: 3; flex-basis: 100%; margin-top: -6px; }
   .panel-head h3 { font-size: 17px; font-weight: 640; }
   .panel-head p { margin: 2px 0 0; color: var(--muted); font-size: 13px; }
   .list { list-style: none; margin: 0; padding: 0; }
@@ -426,9 +433,8 @@
   .w-checks .h-list .row:first-child { border-top: 0; }
   .w-bempty { font-size: 12.5px; margin: 10px 2px; }
   .panel-head h3 { display: flex; align-items: center; gap: 2px; }
-  .w-add { display: inline-flex; align-items: center; gap: 4px; flex: none; padding: 4px 10px; border: 0; border-radius: 999px; background: transparent; color: var(--text-2); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; transition: background-color .15s; }
-  .w-add:hover { background: var(--surface-2); }
-  .w-add svg.i { width: 14px; height: 14px; }
+  .w-bhead .stat-go { margin-right: -6px; }
+  .n-use, .fire-lines .ln .n-use { margin-left: 6px; font-size: 11px; font-weight: 650; color: var(--pos); white-space: nowrap; }
   .n-info { margin: -6px 0; color: var(--muted); border: 0; background: transparent; }
   .n-info svg.i { width: 17px; height: 17px; }
   .n-how { background: transparent; font-size: 13.5px; }
@@ -759,6 +765,7 @@ const I = {
   receipt: ico('<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>'),
   cup: ico('<path d="M4 8h13v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z"/><path d="M17 10h1.5a2.5 2.5 0 0 1 0 5H17"/><path d="M8 2v3M12 2v3"/>'),
   target: ico('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>'),
+  tag: ico('<path d="M3 12.6V4a1 1 0 0 1 1-1h8.6l8.7 8.7a1.4 1.4 0 0 1 0 2L13.7 21.3a1.4 1.4 0 0 1-2 0z"/><circle cx="7.5" cy="7.5" r="1.3"/>'),
   info: ico('<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>'),
   wallet: ico('<path d="M19 7V5.5A1.5 1.5 0 0 0 17.5 4H5a2 2 0 0 0 0 4h14a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H5a2 2 0 0 1-2-2V6"/><path d="M16 14h.01"/>')
 };
@@ -1982,8 +1989,8 @@ const PANELS = {
       <div class="note">${usage} · ${carryNote}<br>Spent = ${parts.join(' + ')}${nextNote}</div>
     </div>`;
 
-    const extra = `<button class="btn btn-ghost" data-action="manage-categories">${I.plus}Categories</button>`;
-    const head = panelHead(`Monthly expenses${infoBtn('budget-how', 'How the budget works')}`, '', 'expenses', 'Add expense', extra);
+    const extra = `<button type="button" class="icon-btn sort-btn" data-action="manage-categories" aria-label="Categories" title="Categories">${I.tag}</button>`;
+    const head = panelHead(`Expenses${infoBtn('budget-how', 'How the budget works')}`, '', 'expenses', 'Add expense', extra);
     const hasItems = expenseGroups().some((g) => g[2].length);
     const expenses = `<div class="section">${hasItems ? searchBox('exp', ui.expQ, 'Search expenses', expenseGroups().some((g) => g[2].length > 1) ? 'expenses' : '') : ''}<div id="expList">${expenseListHtml()}</div></div>`;
 
@@ -2103,7 +2110,7 @@ function checksSection() {
     : '<p class="muted w-bempty">Keep your check-up results here, e.g. LDL cholesterol, fasting glucose or blood pressure, with the target range from your lab report.</p>';
   return `<div class="n-sec w-checks">
       <div class="w-bhead"><button type="button" class="w-btog" data-action="checks-toggle" aria-expanded="${open}"><h4>Body info</h4><span>${sum}</span>${I.chev}</button>
-        <button type="button" class="w-add" data-action="add" data-list="hitems">${I.plus}Add</button></div>${body}</div>`;
+        <button type="button" class="stat-go" data-action="add" data-list="hitems">${I.plus}Add</button></div>${body}</div>`;
 }
 function checksListHtml() {
   const H = state.health;
@@ -2281,20 +2288,19 @@ function nutritionHtml() {
       ${bar(p.eaten / p.target, p.eaten > p.target ? 'over' : 'ok')}
       <div class="n-sub"><button class="link" data-action="n-day" data-date="${p.today}">Eaten ${kcalFmt(p.eaten)}</button><span>${left >= 0 ? `${kcalFmt(left)} left` : `<span class="neg">${kcalFmt(-left)} over</span>`}</span></div>
       <div class="n-mhead"><span class="n-lbl">Daily targets</span><span>to reach ${kcalFmt(p.target)} kcal</span></div>
-      <div class="n-macros">${macro('Protein', p.protein, 'Keeps muscle', `${Math.round(p.pRange[0])}–${Math.round(p.pRange[1])}g ok`)}${macro('Fat', p.fat, 'For hormones', `${Math.round(p.fatPct * 100)}% of kcal`)}${macro('Carbs', p.carbs, 'For energy', 'The rest')}</div>
+      <div class="n-macros">${macro('Protein', p.protein, 'Muscle', `${Math.round(p.pRange[0])}–${Math.round(p.pRange[1])}g ok`)}${macro('Fat', p.fat, 'Hormones', `${Math.round(p.fatPct * 100)}% of kcal`)}${macro('Carbs', p.carbs, 'Energy', 'The rest')}</div>
       ${S.goal === 'bulk' && p.rate < 0 ? `<p class="fire-note">At ${fmtNum(S.bf)}% body fat, cutting first works better; you'll build muscle more leanly afterwards. Set a weekly change in Edit to bulk anyway.</p>` : ''}
       ${p.floored ? `<p class="fire-note">Your target is at the safe minimum (${kcalFmt(p.floor)} kcal). Consider a slower pace.</p>` : ''}
       <div class="n-btns"><button class="btn btn-ghost" data-action="n-log">${hIco('scale')}${todayW != null ? `${fmtNum(todayW)} kg today` : 'Weigh in'}</button><button class="btn btn-primary" data-action="n-log" data-focus="kcal">${I.plus}Calories</button></div>
     </div>`;
-  const N = state.nutrition;
+  const N = state.nutrition, useTag = '<span class="n-use">✓ in use</span>';
   let note;
   if (p.next != null && Math.abs(p.next - p.target) >= 50) note = `<div class="n-apply"><span>New target from your logs: <b>${k(p.next)}</b> (now ${kcalFmt(p.target)})</span><button class="btn btn-primary" data-action="n-apply">Apply</button></div>`;
   else if (p.measured == null) note = '<p class="fire-note">Your measured burn appears after 3 weeks of logs (2+ weigh-ins and 4+ days of calories each week).</p>';
   else note = '<p class="fire-note">Your target is in line with your measured burn. Check back every 3–4 weeks.</p>';
   html += `<div class="n-sec"><h4>Your burn (TDEE)</h4><div class="fire-lines">
-      <div class="ln"><span>Measured from your logs</span><b>${p.measured != null ? k(r10(p.measured)) : '<span class="muted">not yet</span>'}</b></div>
-      <div class="ln"><span>Starting formula</span><b>${k(r10(p.formula))}</b></div>
-      <div class="ln"><span>Target uses</span><b>${N.tdee ? `${k(N.tdee)} <button class="link" data-action="n-reset">use formula</button>` : 'formula'}</b></div>
+      <div class="ln"><span>${N.tdee ? 'Measured burn (applied)' : 'Measured from your logs'}</span><b>${N.tdee ? `${k(N.tdee)}${useTag}` : p.measured != null ? k(r10(p.measured)) : '<span class="muted">not yet</span>'}</b></div>
+      <div class="ln"><span>Starting formula</span><b>${k(r10(p.formula))}${N.tdee ? ' <button class="link" data-action="n-reset">use this</button>' : useTag}</b></div>
       <div class="ln"><span>${p.rate < 0 ? 'Daily deficit' : p.rate > 0 ? 'Daily surplus' : 'Daily change'}</span><b>${p.adj ? `${p.adj > 0 ? '+' : '−'}${k(Math.abs(p.adj))}` : '0 kcal'}</b></div>
     </div>${note}</div>`;
   const chart = nChart(p);
