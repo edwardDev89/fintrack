@@ -2317,7 +2317,9 @@ function nutritionHtml() {
   const shown = p.weeks.filter((w) => w.nw || w.nk).reverse(), lastN = p.weeks.length;
   if (shown.length) {
     const day = (d) => esc(fmtDay(d, { day: 'numeric', month: 'short' }));
-    html += `<div class="n-sec"><h4>Weeks</h4><ul class="list n-weeks">${shown.map((w) => {
+    // The latest 4 weeks, then "Show all" for the rest.
+    const list = ui.nWeeksAll ? shown : shown.slice(0, 4);
+    html += `<div class="n-sec"><h4>Weeks</h4><ul class="list n-weeks">${list.map((w) => {
       const open = ui.nWeek === String(w.n);
       const ch = w.change == null ? '' : `<small class="${p.rate && (w.change < 0) === (p.rate < 0) ? 'pos' : ''}">${w.change > 0 ? '+' : w.change < 0 ? '−' : ''}${fmtNum(Math.abs(w.change))} kg</small>`;
       let li = `<li class="row link-row" data-action="n-week" data-id="${w.n}" aria-expanded="${open}">
@@ -2330,7 +2332,7 @@ function nutritionHtml() {
             <div class="row-value">${x.w != null ? `${fmtNum(x.w)} kg` : '<span class="muted">–</span>'}</div><div class="row-value">${x.k != null ? k(x.k) : '<span class="muted">–</span>'}</div></li>`).join('')}</ul></li>`;
       }
       return li;
-    }).join('')}</ul></div>`;
+    }).join('')}</ul>${shown.length > 4 ? `<div class="more-link"><button class="link" data-action="n-weeks-all">${ui.nWeeksAll ? 'Show less' : `Show all ${shown.length} weeks`}</button></div>` : ''}</div>`;
   }
   return html;
 }
@@ -3132,6 +3134,7 @@ document.addEventListener('click', (e) => {
     case 'n-log': nLog(b.dataset.focus); break;
     case 'n-day': nDay(b.dataset.date); break;
     case 'n-week': ui.nWeek = ui.nWeek === id ? null : id; renderPanel('health'); break;
+    case 'n-weeks-all': ui.nWeeksAll = !ui.nWeeksAll; renderPanel('health'); break;
     case 'n-apply': {
       const p = nPlan(), N = state.nutrition;
       if (p && p.measured != null) { N.undo = { tdee: N.tdee }; N.tdee = r10(p.measured); persist(); toast(`Burn updated · target ${kcalFmt(nPlan().target)} kcal`); }
