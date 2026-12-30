@@ -185,7 +185,29 @@
   .stat-go:hover { background: var(--surface-2); }
   .stat-go svg.i { width: 14px; height: 14px; }
   button.stat-go { border: 0; background: transparent; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
-  .stats > .stat.goals-card, .stats > .stat.notes-card { flex-basis: 100%; }
+  .stats > .stat.goals-card, .stats > .stat.notes-card, .stats > .stat.fire-card { flex-basis: 100%; }
+  .stat-value small { font-size: 14px; font-weight: 500; letter-spacing: 0; color: var(--muted); }
+  .fire-sec { margin-top: 26px; scroll-margin-top: 80px; }
+  .fire-tiers { display: grid; gap: 8px; margin: 12px 0; }
+  .fire-tier { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 12px; background: var(--surface-2); }
+  .fire-tier.on { box-shadow: inset 0 0 0 1.5px var(--text); }
+  .fire-tier .n { flex: 1; min-width: 0; }
+  .fire-tier .n div { font-weight: 650; font-size: 13.5px; }
+  .fire-tier .n small, .fire-tier .a small { display: block; color: var(--muted); font-size: 12px; font-weight: 500; }
+  .fire-tier .a { text-align: right; font-weight: 700; white-space: nowrap; }
+  .fire-chart { display: block; width: 100%; height: auto; margin: 4px 0; }
+  .fire-chart text { fill: var(--muted); font-size: 9.5px; }
+  .fire-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 11.5px; color: var(--muted); }
+  .fire-legend i { display: inline-block; width: 12px; height: 3px; border-radius: 2px; margin-right: 5px; vertical-align: middle; }
+  .fire-ages { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 8px; }
+  .fire-ages button { padding: 4px 12px; border-radius: 999px; border: 1px solid var(--border-strong); background: transparent; color: var(--text-2); font: inherit; font-size: 12.5px; cursor: pointer; }
+  .fire-ages button[aria-pressed="true"] { background: var(--text); border-color: transparent; color: var(--bg); font-weight: 650; }
+  .fire-at { padding: 10px 12px; border-radius: 12px; background: var(--surface-2); font-size: 13px; }
+  .fire-lines { margin-top: 8px; }
+  .fire-lines .ln { display: flex; justify-content: space-between; gap: 12px; padding: 8px 2px; border-top: 1px solid var(--border); font-size: 13px; }
+  .fire-lines .ln span:first-child { color: var(--muted); }
+  .fire-lines .ln b { white-space: nowrap; }
+  .fire-note { margin-top: 8px; font-size: 12px; color: var(--muted); }
   .notes-card .list { margin-top: 6px; }
   .notes-card .stat-sub { margin: 8px 0 2px; }
   .note-copy { height: 30px; padding: 0 12px; font-size: 12px; }
@@ -633,7 +655,11 @@ const DATE_RE = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
 const GOAL_KINDS = { do: 'Year goal', buy: 'Spend goal' };
 const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
 const NEW_OPTION = '__new__';
-const CARD_KEYS = ['net', 'port', 'debt', 'goals', 'notes'];
+const CARD_KEYS = ['net', 'port', 'debt', 'fire', 'goals', 'notes'];
+// FIRE plan settings. Spending and investing stay null to use your averages from Budget.
+const FIRE_DEFAULTS = { age: null, retireAge: 55, ret: 6, infl: 3, swr: 4, spend: null, invest: null, property: false };
+const EPF_TYPE = 'Retirement (EPF)';
+const EPF_AGE = 55;
 // Sort choices per list. "custom" keeps the order you set by press-and-hold dragging.
 const SORT_OPTS = {
   list: [['big', 'Biggest first'], ['az', 'A–Z'], ['custom', 'Custom', 'drag to arrange']],
@@ -719,6 +745,7 @@ function defaultState() {
     daily: [],
     wishlist: {},
     notes: [],
+    fire: { ...FIRE_DEFAULTS },
     health: { items: [], entries: [] },
     workout: { sets: [], exercises: [] },
     months: {}
@@ -746,7 +773,9 @@ function normalize(d) {
   out.settings.open = Array.isArray(s.open) ? s.open.filter((x) => CARD_KEYS.includes(x)) : [];
   out.settings.collapsed = Array.isArray(s.collapsed) ? s.collapsed.filter((x) => ['once', 'inst', 'daily'].includes(x)) : [];
   const order = Array.isArray(s.order) ? s.order.filter((x, i, a) => CARD_KEYS.includes(x) && a.indexOf(x) === i) : [];
-  out.settings.order = order.concat(CARD_KEYS.filter((k) => !order.includes(k)));
+  // New cards join at their default position (e.g. FIRE right after Debt).
+  CARD_KEYS.forEach((k, i) => { if (!order.includes(k)) order.splice(Math.min(i, order.length), 0, k); });
+  out.settings.order = order;
   const so = s.sort && typeof s.sort === 'object' ? s.sort : {};
   for (const k of Object.keys(DEFAULT_SORT)) if (sortOpts(k).some((o) => o[0] === so[k])) out.settings.sort[k] = so[k];
   out.settings.privacy = s.privacy === true;
@@ -779,6 +808,12 @@ function normalize(d) {
   out.workout.exercises = objs(ws.exercises).filter((x) => setIds.has(x.setId))
     .map((x) => ({ id: id(x.id), setId: x.setId, name: str(x.name, 'Exercise').slice(0, 60), sets: int(x.sets, 1, 20, 3), reps: int(x.reps, 1, 500, 10), max: optNum(x.max) }));
   out.notes = objs(d.notes).map((n) => ({ id: id(n.id), label: str(n.label, 'Note').slice(0, 40), value: str(n.value).slice(0, 80) }));
+  const fr = d.fire && typeof d.fire === 'object' ? d.fire : {};
+  const inRange = (v, lo, hi, def) => { const n = Number(v); return v != null && v !== '' && Number.isFinite(n) && n >= lo && n <= hi ? Math.round(n * 100) / 100 : def; };
+  out.fire = {
+    age: inRange(fr.age, 16, 90, null), retireAge: inRange(fr.retireAge, 30, 90, 55), ret: inRange(fr.ret, 0, 30, 6), infl: inRange(fr.infl, 0, 30, 3),
+    swr: inRange(fr.swr, 0.5, 10, 4), spend: inRange(fr.spend, 1, 1e9, null), invest: inRange(fr.invest, 0, 1e9, null), property: fr.property === true
+  };
   if (d.wishlist && typeof d.wishlist === 'object' && !Array.isArray(d.wishlist)) {
     for (const [y, items] of Object.entries(d.wishlist)) {
       if (!/^\d{4}$/.test(y)) continue;
@@ -1300,7 +1335,7 @@ function renderCards(keys) {
     `<span>${parts.join(' · ')}</span>${dsrLine}${debtLine}${freeLine}${staleLine}`,
     debtFoot, '<div id="expenseDonut"></div>', money(t.debt));
 
-  const html = { net, port: portfolio, debt, goals: goalsCard(), notes: notesCard() };
+  const html = { net, port: portfolio, debt, fire: fireCard(), goals: goalsCard(), notes: notesCard() };
   $('#summary').innerHTML = state.settings.order.map((k) => html[k]).join('');
   if (isOpen('net')) renderTrend(keys);
   if (isOpen('port')) breakdown($('#assetDonut'), data.assets, 'Allocation by asset type', '', false);
@@ -1326,6 +1361,157 @@ function goalsCard() {
       <div class="stat-label"><i class="dot" style="background:var(--pos)"></i>${y} goals<button class="stat-go" data-action="add" data-list="wishlist">${I.plus}Add</button></div>
       <div class="stat-sub">${sub}</div>${list}
     </div>`;
+}
+
+/* ---------- FIRE (financial independence, retire early) ---------- */
+// Average monthly spending and saving over the last 6 months up to the month viewed. Loan and installment
+// repayments are left out of spending, since the plan assumes you're debt-free when you retire.
+function fireAuto() {
+  const flows = monthKeys().filter((k) => k <= ui.month).slice(-6).map(monthFlow).filter((f) => f.spent > 0 || f.income > 0);
+  if (!flows.length) return { spend: 0, invest: 0, months: 0 };
+  const avg = (fn) => flows.reduce((s, f) => s + fn(f), 0) / flows.length;
+  return { spend: Math.round(avg((f) => f.spent - f.payments - f.instPay)), invest: Math.max(0, Math.round(avg((f) => f.income - f.spent))), months: flows.length };
+}
+// Everything in today's ringgit: growth uses the real return, (1 + return) ÷ (1 + inflation) − 1.
+function firePlan() {
+  const F = state.fire;
+  if (!(F.age > 0) || !ui.month) return null;
+  const auto = fireAuto();
+  const assets = cur().assets.filter((x) => F.property || x.type !== 'Property');
+  const now = sum(assets, 'value'), epf = sum(assets.filter((x) => x.type === EPF_TYPE), 'value');
+  const spend = F.spend != null ? F.spend : auto.spend, invest = F.invest != null ? F.invest : auto.invest;
+  const r = (1 + F.ret / 100) / (1 + F.infl / 100) - 1, rm = Math.pow(1 + r, 1 / 12) - 1;
+  const target = (spend * 12) / (F.swr / 100);
+  const grow = (months, contrib = invest) => { let v = now; for (let i = 0; i < months; i++) v = v * (1 + rm) + contrib; return v; };
+  // Age when `goal` is reached (null if not within 80 years).
+  const ageAt = (goal, contrib = invest) => {
+    if (now >= goal) return F.age;
+    let v = now;
+    for (let m = 1; m <= 960; m++) { v = v * (1 + rm) + contrib; if (v >= goal) return F.age + m / 12; }
+    return null;
+  };
+  // Monthly investing needed to reach the FIRE number by `age` (0 if already on track without investing).
+  const needFor = (age) => {
+    const months = Math.round((age - F.age) * 12);
+    if (months <= 0) return null;
+    if (grow(months, 0) >= target) return 0;
+    let lo = 0, hi = target;
+    for (let k = 0; k < 50; k++) { const mid = (lo + hi) / 2; if (grow(months, mid) < target) lo = mid; else hi = mid; }
+    return Math.ceil(hi / 10) * 10;
+  };
+  return { F, auto, now, epf, spend, invest, r, target, grow, ageAt, needFor };
+}
+const fireAgeText = (p, a) => (a == null ? 'not within 80 yrs' : a <= p.F.age ? 'reached 🎉' : `≈ ${Math.round(a)}`);
+const fireNeedLine = (p) => {
+  const need = p.needFor(p.F.retireAge);
+  if (need == null) return '';
+  return need <= p.invest
+    ? `<span class="pos">On track to retire at ${p.F.retireAge} 🎉</span>`
+    : `<span>Target ${p.F.retireAge} · invest <b>${esc(money(need))}/mo</b> <span class="muted">(now ${esc(money(p.invest))})</span></span>`;
+};
+function fireCard() {
+  const p = firePlan();
+  let body;
+  if (!p) body = '<div class="stat-sub"><span>See how close you are to financial independence and when you could retire.</span><span><button class="link" data-action="edit-fire">Set up FIRE</button></span></div>';
+  else if (!(p.spend > 0)) body = '<div class="stat-sub"><span>Log a month of spending in Budget (or set your retirement spending) to see your FIRE number.</span></div>';
+  else {
+    const pct = (p.now / p.target) * 100, fa = p.ageAt(p.target);
+    body = `<div class="stat-value">${Math.min(100, Math.floor(pct))}% <small>of ${esc(money(p.target, true))}</small></div>${bar(pct / 100, pct >= 100 ? 'ok' : '')}
+      <div class="stat-sub"><span>${pct >= 100 ? '<span class="pos">You\'ve reached your FIRE number 🎉</span>' : fa == null ? 'Not reached at this pace' : `At this pace: FIRE ${fireAgeText(p, fa).replace('≈', '≈ <b>age')}</b>`}</span>${pct >= 100 ? '' : fireNeedLine(p)}</div>`;
+  }
+  return `<div class="card stat fire-card" data-card="fire">
+      <div class="stat-label"><i class="dot" style="background:var(--warn)"></i>FIRE<a class="stat-go" href="#portfolio" data-action="fire-open">Open${I.right}</a></div>${body}
+    </div>`;
+}
+// Projection: invested money each year (now and with RM 500 more a month) against the FIRE, Lean and Fat lines.
+function fireChart(p, fa, sel) {
+  const age = p.F.age;
+  const end = Math.min(100, Math.max(age + 10, Math.ceil(Math.max(p.F.retireAge, fa == null ? age + 30 : fa)) + 3));
+  const n = end - age, W = 320, H = 158, L = 8, R = 312, T = 16, B = 136;
+  const series = (c) => Array.from({ length: n + 1 }, (_, y) => p.grow(y * 12, c));
+  const base = series(p.invest), more = series(p.invest + 500);
+  const yMax = Math.max(p.target * 1.15, ...base, ...more);
+  const X = (y) => L + (y / n) * (R - L), Y = (v) => B - (Math.min(v, yMax) / yMax) * (B - T);
+  const pts = (s) => s.map((v, i) => [X(i), Y(v)]);
+  const hline = (v, cls, label) => (v > yMax ? '' : `<line x1="${L}" x2="${R}" y1="${Y(v)}" y2="${Y(v)}" stroke="${cls}" stroke-width="${label === 'FIRE' ? 1.5 : 1}" stroke-dasharray="5 4" opacity="${label === 'FIRE' ? 1 : 0.45}"/><text x="${L + 2}" y="${Y(v) - 4}">${label} ${esc(money(v, true))}</text>`);
+  let s = `<svg class="fire-chart" viewBox="0 0 ${W} ${H}" aria-hidden="true">`;
+  s += hline(p.target * 0.7, 'var(--muted)', 'Lean') + hline(p.target, 'var(--warn)', 'FIRE') + hline(p.target * 1.5, 'var(--muted)', 'Fat');
+  if (EPF_AGE > age && EPF_AGE < end) s += `<line x1="${X(EPF_AGE - age)}" x2="${X(EPF_AGE - age)}" y1="${T}" y2="${B}" stroke="var(--border-strong)" stroke-dasharray="3 3"/><text x="${X(EPF_AGE - age)}" y="${H - 6}" text-anchor="middle">${EPF_AGE} · EPF</text>`;
+  s += `<path d="${smoothPath(pts(more))}" fill="none" stroke="var(--pos)" stroke-width="1.6" stroke-dasharray="4 3"/>`;
+  s += `<path d="${smoothPath(pts(base))}" fill="none" stroke="var(--text)" stroke-width="2.4" stroke-linecap="round"/>`;
+  if (sel > age && sel <= end) s += `<circle cx="${X(sel - age)}" cy="${Y(p.grow((sel - age) * 12))}" r="4" fill="var(--text)"/>`;
+  s += `<text x="${L}" y="${H - 6}">${age}</text><text x="${R}" y="${H - 6}" text-anchor="end">${end}</text>`;
+  return s + '</svg>';
+}
+function fireSection() {
+  const p = firePlan();
+  const head = panelHead('FIRE plan', 'When your investments could pay for your life', '', '', `<button class="btn btn-ghost" data-action="edit-fire">${I.edit}${p ? 'Edit' : 'Set up'}</button>`);
+  const wrap = (html) => `<div class="fire-sec" id="fireSection">${head}${html}</div>`;
+  if (!p) return wrap(emptyList('Enter your age and when you\'d like to retire. FinHealth works out your FIRE number and FIRE age from your spending and saving.'));
+  if (!(p.spend > 0)) return wrap(emptyList('Log a month of spending in Budget, or set your retirement spending in <b>Edit</b>, to see your FIRE number.'));
+  const T = p.target, fa = p.ageAt(T), age = p.F.age;
+  const box = `<div class="summary-box">
+      <div><div class="lbl">FIRE number</div><strong>${esc(money(T))}</strong></div>
+      <div><div class="lbl">Invested now</div><strong>${esc(money(p.now))}</strong></div>
+      <div><div class="lbl">FIRE age</div><strong>${fireAgeText(p, fa)}</strong></div>
+    </div>`;
+  const tiers = `<div class="fire-tiers">${[['Lean FIRE', '70% of your spending', 0.7], ['FIRE', 'your spending', 1], ['Fat FIRE', '150% of your spending', 1.5]].map(([name, d, k]) => {
+    const g = T * k;
+    return `<div class="fire-tier${k === 1 ? ' on' : ''}"><div class="n"><div>${name}</div><small>${d} · ${esc(money(g, true))}</small></div><div class="a">${fireAgeText(p, p.ageAt(g))}<small>${Math.min(100, Math.floor((p.now / g) * 100))}% there</small></div></div>`;
+  }).join('')}</div>`;
+  const end = Math.min(100, Math.max(age + 10, Math.ceil(Math.max(p.F.retireAge, fa == null ? age + 30 : fa)) + 3));
+  const ages = [...new Set([40, 45, 50, 55, 60, 65, p.F.retireAge])].filter((a) => a > age && a <= end).sort((a, b) => a - b).slice(0, 6);
+  const sel = ages.includes(ui.fireAt) ? ui.fireAt : ages.includes(p.F.retireAge) ? p.F.retireAge : ages[0];
+  let at = '';
+  if (sel) {
+    const have = p.grow((sel - age) * 12);
+    at = `At <b>${sel}</b> you'd have about <b>${esc(money(have, true))}</b> (${Math.floor((have / T) * 100)}% of your FIRE number).`;
+    if (sel < EPF_AGE && p.epf > 0) {
+      const outside = have - p.epf * Math.pow(1 + p.r, sel - age), bridge = p.spend * 12 * (EPF_AGE - sel);
+      at += ` Stopping then also needs about <b>${esc(money(bridge, true))} outside EPF</b> to cover ${sel}–${EPF_AGE} until EPF unlocks; you'd have ${esc(money(Math.max(0, outside), true))} outside EPF.`;
+    }
+  }
+  const sooner = (a) => (a == null || fa == null ? '' : fa - a >= 0.5 ? ` <span class="pos">(${Math.round(fa - a)} yr${Math.round(fa - a) === 1 ? '' : 's'} sooner)</span>` : '');
+  const aMore = p.ageAt(T, p.invest + 500);
+  const lessSpend = Math.max(0, p.spend - 300), aLess = lessSpend > 0 ? p.ageAt((lessSpend * 12) / (p.F.swr / 100)) : null;
+  const need = p.needFor(p.F.retireAge);
+  const lines = `<div class="fire-lines">
+      ${need == null ? '' : `<div class="ln"><span>To retire at ${p.F.retireAge}</span><b>${need <= p.invest ? '<span class="pos">on track 🎉</span>' : `invest ${esc(money(need))}/mo`}</b></div>`}
+      <div class="ln"><span>Invest ${esc(money(500))} more a month</span><b>${fireAgeText(p, aMore)}${sooner(aMore)}</b></div>
+      ${lessSpend > 0 ? `<div class="ln"><span>Spend ${esc(money(300))} less a month</span><b>${fireAgeText(p, aLess)}${sooner(aLess)}</b></div>` : ''}
+    </div>`;
+  const F = p.F;
+  const note = `<p class="fire-note">${F.swr}% withdrawal rate · ${F.ret}% return · ${F.infl}% inflation · spending ${esc(money(p.spend))}/mo${F.spend == null ? ' (your average, loan repayments left out)' : ''} · investing ${esc(money(p.invest))}/mo${F.invest == null ? ' (your average saving)' : ''} · EPF counted${F.property ? ' · property counted' : ''}. In today's ringgit. Estimates, not financial advice.</p>`;
+  return wrap(box + tiers + fireChart(p, fa, sel) +
+    `<div class="fire-legend"><span><i style="background:var(--text)"></i>Now: ${esc(money(p.invest))}/mo</span><span><i style="background:var(--pos)"></i>+${esc(money(500))}/mo</span><span><i style="background:var(--warn)"></i>FIRE number</span></div>` +
+    (ages.length ? `<div class="fire-ages" role="group" aria-label="See your money at age">${ages.map((a) => `<button type="button" data-action="fire-at" data-age="${a}" aria-pressed="${a === sel}">${a}</button>`).join('')}</div><div class="fire-at">${at}</div>` : '') +
+    lines + note);
+}
+function editFire() {
+  const F = state.fire, a = fireAuto();
+  openForm({
+    title: 'FIRE plan',
+    submitLabel: 'Save',
+    fields: [
+      { name: 'age', label: 'Your age', type: 'int', required: true, min: 16, max: 90, value: F.age || '' },
+      { name: 'retireAge', label: 'Target retirement age', type: 'int', required: true, min: 30, max: 90, value: F.retireAge },
+      { name: 'spend', label: 'Monthly spending in retirement', type: 'number', emptyNull: true, value: F.spend == null ? '' : F.spend,
+        hint: `Leave empty to use your average: ${money(a.spend)}/month over the last ${a.months || 0} month${a.months === 1 ? '' : 's'}, loan repayments left out. In today's ringgit.` },
+      { name: 'invest', label: 'Investing per month', type: 'number', emptyNull: true, value: F.invest == null ? '' : F.invest,
+        hint: `Leave empty to use your average saving: ${money(a.invest)}/month (income − spent).` },
+      { name: 'ret', label: 'Expected return (% a year)', type: 'decimal', required: true, value: F.ret },
+      { name: 'infl', label: 'Inflation (% a year)', type: 'decimal', required: true, value: F.infl },
+      { name: 'swr', label: 'Withdrawal rate (% a year)', type: 'decimal', required: true, value: F.swr, hint: '4% is the classic rule; 3–3.5% is safer if you retire very early.' },
+      { name: 'property', label: 'Count property as invested', type: 'checkbox', value: F.property }],
+    onSubmit(v) {
+      if (v.retireAge <= v.age) return 'Your target retirement age must be later than your age.';
+      if (!(v.swr >= 0.5 && v.swr <= 10)) return 'The withdrawal rate should be between 0.5% and 10%.';
+      if (v.ret > 30 || v.infl > 30) return 'Return and inflation should be under 30%.';
+      Object.assign(state.fire, v);
+      ui.fireAt = null;
+      toast('FIRE plan saved');
+    }
+  });
 }
 
 // Reference numbers you want at hand (tax no., EPF no., policy numbers). Values hide with the privacy eye.
@@ -1640,7 +1826,7 @@ const PANELS = {
       (items.length ? `<ul class="list" data-sort="assets">${items.map((a) => row('assets', a.id, a.name,
         `<span class="badge">${esc(a.type)}</span>${a.capital > 0 ? `<span>capital ${esc(money(a.capital))}</span>` : ''}${a.updatedAt ? updatedTag(a.updatedAt) : ''}${t.portfolio > 0 ? `<span>${((a.value / t.portfolio) * 100).toFixed(1)}% of portfolio</span>` : ''}`,
         esc(money(a.value)) + (a.capital > 0 ? `<small class="gain ${a.value < a.capital ? 'neg' : 'pos'}">${esc(gainText(a.value - a.capital, ((a.value - a.capital) / a.capital) * 100))}</small>` : ''))).join('')}</ul>`
-        : emptyList('No assets yet. Add cash, savings accounts, stocks, crypto, EPF and more.'));
+        : emptyList('No assets yet. Add cash, savings accounts, stocks, crypto, EPF and more.')) + fireSection();
   },
   expenses() {
     const m = cur(), t = totals(ui.month);
@@ -2321,6 +2507,7 @@ function demoState() {
   }
   s.portfolioGoal = 200000;
   s.notes = [{ id: uid(), label: 'Income tax no.', value: 'SG 10234567080' }, { id: uid(), label: 'EPF member no.', value: '12345678' }];
+  s.fire = { ...FIRE_DEFAULTS, age: 34 };
   // A few small purchases per day for the last two months, up to today.
   const picks = [['Coffee', 9], ['Lunch', 15], ['Grab ride', 18], ['Parking', 4], ['Breakfast', 8], ['Snacks', 6], ['Bubble tea', 12], ['Dinner', 22]];
   const now = new Date();
@@ -2556,6 +2743,14 @@ document.addEventListener('click', (e) => {
     case 'edit-goal': editGoal(); break;
     case 'toggle-wish': toggleWish(id); break;
     case 'copy-note': copyNote(id); break;
+    case 'edit-fire': editFire(); break;
+    case 'fire-at': ui.fireAt = Number(b.dataset.age); $('#fireSection').outerHTML = fireSection(); break;
+    case 'fire-open': {
+      go('portfolio');
+      const sec = $('#fireSection');
+      if (sec) sec.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+      break;
+    }
     case 'manage-categories': manageCategories(); break;
     case 'close-modal': closeModal(); break;
   }
