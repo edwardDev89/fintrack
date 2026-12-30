@@ -2929,14 +2929,15 @@ function demoState() {
   s.portfolioGoal = 200000;
   s.notes = [{ id: uid(), label: 'Income tax no.', value: 'SG 10234567080' }, { id: uid(), label: 'EPF member no.', value: '12345678' }];
   s.fire = { ...FIRE_DEFAULTS, age: 34 };
-  // Seven weeks of weigh-ins and calories for Health → Nutrition.
+  // Seven weeks of weigh-ins and calories for Health → Wellness. This person loses weight a little faster than
+  // the formula predicts, so the measured burn comes out higher and the "Apply" suggestion shows.
   const wItem = { id: uid(), name: 'Weight', icon: 'scale', unit: 'kg', min: null, max: null };
   s.health.items.push(wItem);
   const nStart = dayAdd(todayKey(), -48);
   s.nutrition = { setup: { sex: 'm', weight: 78, bf: 16, height: 175, goal: 'cut', exp: 'beg', rate: null, start: nStart }, tdee: null, weightId: wItem.id, food: [] };
   for (let dd = 0; dd <= 48; dd++) {
     const date = dayAdd(nStart, dd);
-    if (dd % 4 !== 3) s.health.entries.push({ id: uid(), itemId: wItem.id, date, value: Math.round((78 - 0.07 * dd + 0.3 * Math.sin(dd * 1.7)) * 10) / 10 });
+    if (dd % 4 !== 3) s.health.entries.push({ id: uid(), itemId: wItem.id, date, value: Math.round((78 - 0.085 * dd + 0.3 * Math.sin(dd * 1.7)) * 10) / 10 });
     if (dd === 48) s.nutrition.food.push({ id: uid(), date, kcal: 420 }, { id: uid(), date, kcal: 800 });
     else if (dd % 6 !== 5) s.nutrition.food.push({ id: uid(), date, kcal: Math.round((2050 + 140 * Math.sin(dd * 2.3)) / 10) * 10 });
   }
