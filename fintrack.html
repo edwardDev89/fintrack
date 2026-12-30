@@ -496,8 +496,9 @@
   .icon-pick svg.i { width: 20px; height: 20px; }
   .icon-pick input:checked + span { border-color: var(--accent); background: var(--accent-soft); color: var(--text); }
   .icon-pick input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 1px; }
-  .segment.multi { grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); border-radius: 16px; }
-  .segment.multi span { border-radius: 12px; }
+  /* Three or more choices: same pill look as two, equal columns, tighter padding so longer words fit. */
+  .segment.multi { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+  .segment.multi span { padding: 7px 4px; font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .search-box { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 4px 0 13px; margin: 2px 0 10px; border: 1px solid var(--border-strong); border-radius: 999px; color: var(--muted); background: var(--surface); transition: border-color .15s, box-shadow .15s; }
   .search-box:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
   .search-box svg.i { width: 16px; height: 16px; }
@@ -506,6 +507,8 @@
   .search-box.on .search-clear { visibility: visible; }
   .list-meta { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 2px 4px 6px; font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
   .xgroup { border-top: 1px solid var(--border); }
+  .xg-owed { display: flex; justify-content: space-between; gap: 10px; margin: 0 4px 6px 28px; padding: 8px 12px; border-radius: 10px; background: var(--surface-2); font-size: 12.5px; color: var(--muted); }
+  .xg-owed b { color: var(--text); font-variant-numeric: tabular-nums; }
   .xgroup-head { display: flex; align-items: center; gap: 10px; width: 100%; padding: 12px 4px; border: 0; border-radius: 10px; background: transparent; color: var(--text); font: inherit; text-align: left; cursor: pointer; transition: background-color .15s; }
   button.xgroup-head:hover { background: var(--surface-2); }
   .xgroup-head svg.chev { width: 14px; height: 14px; color: var(--muted); flex: none; transition: transform .2s; }
@@ -839,7 +842,7 @@ function normalize(d) {
   out.settings.daily = s.daily === true;
   out.settings.health = s.health === true;
   out.settings.open = Array.isArray(s.open) ? s.open.filter((x) => CARD_KEYS.includes(x)) : [];
-  out.settings.collapsed = Array.isArray(s.collapsed) ? s.collapsed.filter((x) => ['once', 'inst', 'daily'].includes(x)) : [];
+  out.settings.collapsed = Array.isArray(s.collapsed) ? s.collapsed.filter((x) => ['once', 'inst', 'daily', 'loans'].includes(x)) : [];
   const order = Array.isArray(s.order) ? s.order.filter((x, i, a) => CARD_KEYS.includes(x) && a.indexOf(x) === i) : [];
   // New cards join at their default position (e.g. FIRE right after Debt).
   CARD_KEYS.forEach((k, i) => { if (!order.includes(k)) order.splice(Math.min(i, order.length), 0, k); });
@@ -1344,7 +1347,7 @@ function renderCards(keys) {
     <div class="stat-foot">
       <button class="card-toggle" data-action="toggle-card" data-key="${k}" aria-expanded="${isOpen(k)}">${icon}${isOpen(k) ? hideLabel : showLabel}${I.chev}</button>${peek}
     </div>`;
-  const goTo = { port: ['wealth', ''], debt: ['budget', 'debtsSection'] };
+  const goTo = { port: ['wealth', ''], debt: ['budget', 'xg-loans'] };
   const card = (k, cls, label, color, value, sub, foot, body, title) => `
     <div class="card stat ${cls}${isOpen(k) ? ' open' : ''}" data-card="${k}">
       <div class="stat-label"><i class="dot" style="background:var(${color})"></i>${label}${goTo[k] ? `<a class="stat-go" href="#finance" data-action="fin-open" data-side="${goTo[k][0]}" data-anchor="${goTo[k][1]}">Open${I.right}</a>` : ''}</div>
@@ -1765,6 +1768,7 @@ function freezeSort(key) {
     const g = Object.fromEntries(expenseGroups().map((x) => [x[0], x[2]]));
     reorderSubset(cur().expenses, sortList('expenses', g.once, EXP_GET).map((x) => x.id));
     reorderSubset(state.installments, sortList('expenses', g.inst, EXP_GET).map((x) => x.id));
+    reorderSubset(cur().debts, sortList('expenses', g.loans, EXP_GET).map((x) => x.id));
   } else reorderSubset(cur()[key], sortList(key, cur()[key], key === 'assets' ? ASSET_GET : DEBT_GET).map((x) => x.id));
 }
 const actions = (list, id) => `
@@ -1803,13 +1807,20 @@ function expenseGroups() {
   const inst = activeInstallments(ui.month).map(({ p, s }) => ({ list: 'installments', id: p.id, title: p.name, cat: catName(p.categoryId), amount: p.monthly, p, s, _i: state.installments.indexOf(p) }));
   // Each daily entry is its own item; the Daily group shows them by day. `cat` (Today, Yesterday, Mon 21 Dec) is searchable too.
   const daily = t.dailyCount ? dailyIn(ui.month).map((e) => ({ list: 'daily', id: e.id, title: e.label, cat: dayLabel(e.date), amount: e.amount, date: e.date })) : [];
-  // Daily first (it only has entries when daily tracking is on), then Commitments and Installments.
-  return [['daily', 'Daily', daily], ['once', 'Commitments', once], ['inst', 'Installments', inst]];
+  // Loans show their monthly repayment (what counts as spending); the balance still owed is shown underneath.
+  const loans = m.debts.map((d, i) => ({ list: 'debts', id: d.id, title: d.name, cat: d.type, amount: d.monthlyPayment, d, _i: i }));
+  // Daily first (it only has entries when daily tracking is on), then Commitments, Installments and Loans.
+  return [['daily', 'Daily', daily], ['once', 'Commitments', once], ['inst', 'Installments', inst], ['loans', 'Loans', loans]];
 }
 
 
 function expenseRow(x, q, kicker) {
   let sub = `<span class="badge">${hl(x.cat, q)}</span>`;
+  if (x.d) {
+    sub += x.d.balance > 0
+      ? `<span>${esc(money(x.d.balance))} left${x.d.monthlyPayment > 0 ? ` · paid off ≈ ${esc(monthLabel(payoffMonth(x.d)))}` : ''}</span>`
+      : '<span class="pos">Paid off 🎉</span>';
+  }
   if (x.s) {
     sub += `<span class="badge acc">${x.s.n}/${x.p.months}</span>` +
       (x.s.n === x.p.months ? '<span class="pos">Final payment 🎉</span>' : `<span>${esc(money(x.s.owed))} left · ends ${esc(monthLabel(x.s.end))}</span>`);
@@ -1817,7 +1828,7 @@ function expenseRow(x, q, kicker) {
   return row(x.list, x.id, '', sub, esc(money(x.amount)), { titleHtml: hl(x.title, q), kicker });
 }
 
-// Grouped (Daily · Commitments · Installments), in the chosen sort order inside each group. Every group can be
+// Grouped (Daily · Commitments · Installments · Loans), in the chosen sort order inside each group. Every group can be
 // collapsed (FinHealth remembers which), except while searching.
 function expenseListHtml() {
   const q = (ui.expQ || '').trim();
@@ -1840,9 +1851,12 @@ function expenseListHtml() {
     const inner = `${I.chev}<span class="xg-name">${label}</span><span class="xg-cnt">${items.length} ${k === 'daily' ? (items.length === 1 ? 'entry' : 'entries') : (items.length === 1 ? 'item' : 'items')}</span><span class="xg-tot">${esc(money(sum(items, 'amount')))}</span>`;
     const headEl = q ? `<div class="xgroup-head">${inner}</div>`
       : `<button type="button" class="xgroup-head" data-action="toggle-group" data-key="${k}" aria-expanded="${!closed}">${inner}</button>`;
-    const sortAttr = !q && k !== 'daily' ? ` data-sort="${k === 'once' ? 'expenses' : 'installments'}"` : '';
-    const body = k === 'daily' ? dailyDaysHtml(items, q) : `<ul class="list xgroup-items"${sortAttr}>${items.map((x) => expenseRow(x, q)).join('')}</ul>`;
-    return `<div class="xgroup${closed ? ' closed' : ''}">${headEl}${closed ? '' : body}</div>`;
+    const sortAttr = !q && k !== 'daily' ? ` data-sort="${{ once: 'expenses', inst: 'installments', loans: 'loans' }[k]}"` : '';
+    // Loans and installments also show how much is still owed in total.
+    const owed = k === 'loans' ? sum(items.map((x) => x.d), 'balance') : k === 'inst' ? items.reduce((n, x) => n + x.s.owed, 0) : 0;
+    const owedLine = owed > 0 ? `<div class="xg-owed"><span>Total outstanding</span><b>${esc(money(owed))}</b></div>` : '';
+    const body = k === 'daily' ? dailyDaysHtml(items, q) : `${owedLine}<ul class="list xgroup-items"${sortAttr}>${items.map((x) => expenseRow(x, q)).join('')}</ul>`;
+    return `<div class="xgroup${closed ? ' closed' : ''}" id="xg-${k}">${headEl}${closed ? '' : body}</div>`;
   }).join('');
 }
 
@@ -1883,16 +1897,7 @@ function updatedTag(ts) {
   return `<span class="${d > 30 ? 'upd-old' : ''}">updated ${when}</span>`;
 }
 
-// Debts sit at the bottom of Budget: balances still owed, with monthly repayments that count as spending.
-function debtsHtml(m, t) {
-  const debts = sortList('debts', m.debts, DEBT_GET);
-  const debtSub = `${esc(money(t.debt - t.instOwed))} outstanding · ${esc(money(t.payments))}/mo`;
-  return `<div class="section" id="debtsSection">${panelHead('Loans', debtSub, 'debts', 'Add', '', debts.length > 1 ? 'debts' : '')}
-    ${debts.length ? `<ul class="list" data-sort="debts">${debts.map((d) => row('debts', d.id, d.name,
-      `<span class="badge">${esc(d.type)}</span>${d.monthlyPayment > 0 ? `<span>${esc(money(d.monthlyPayment))}/mo${d.balance > 0 ? ` · paid off ≈ ${esc(monthLabel(payoffMonth(d)))}` : ''}</span>` : ''}`,
-      esc(money(d.balance)))).join('')}</ul>` : emptyList('No loans. Nice! Add car, study or personal loans and card balances here. Monthly repayments count as spending.')}</div>`;
-}
-// Finance: one page with two sides. Wealth = assets, net worth and FIRE; Budget = money in and out this month, plus debts.
+// Finance: one page with two sides. Wealth = assets, net worth and FIRE; Budget = money in and out this month, loans included.
 function openFin(side, anchor) {
   state.settings.finSide = side;
   save();
@@ -1953,7 +1958,7 @@ const PANELS = {
     const parts = [`expenses ${esc(money(t.expenses))}`];
     if (t.daily > 0) parts.push(`daily ${esc(money(t.daily))}`);
     if (t.instPay > 0) parts.push(`installments ${esc(money(t.instPay))}`);
-    if (t.payments > 0) parts.push(`debt repayments ${esc(money(t.payments))}`);
+    if (t.payments > 0) parts.push(`loan repayments ${esc(money(t.payments))}`);
     const signed = (v) => `${v < 0 ? '−' : '+'} ${esc(money(Math.abs(v)))}`;
     const carryNote = m.carry != null
       ? `Carried over set manually · <button class="link" data-action="edit-carry">Edit</button>`
@@ -1983,7 +1988,7 @@ const PANELS = {
     const hasItems = expenseGroups().some((g) => g[2].length);
     const expenses = `<div class="section">${hasItems ? searchBox('exp', ui.expQ, 'Search expenses', expenseGroups().some((g) => g[2].length > 1) ? 'expenses' : '') : ''}<div id="expList">${expenseListHtml()}</div></div>`;
 
-    return box + (state.settings.daily ? dailySection() : '') + head + expenses + debtsHtml(m, t);
+    return box + (state.settings.daily ? dailySection() : '') + head + expenses;
   }
 };
 
@@ -1997,7 +2002,7 @@ function budgetHowHtml() {
       <div><dt>Carried over</dt><dd>Each month's leftover moves into the next month automatically, so it works as a running buffer. Tap <b>Edit</b> next to it to adjust it, e.g. after moving some into investments. It's a budgeting view only and doesn't change your net worth.</dd></div>
       <div><dt>Savings rate</dt><dd>(Income − spent) ÷ income${rate != null ? ` = <b>${rate}%</b>` : ''}. Carried-over money isn't counted, so it shows how much of this month's income you kept.</dd></div>
       <div><dt>Daily spending</dt><dd>Everything you add with the quick-add bar at the top is listed in Expenses → <b>Daily</b>, by day, and counts in Spent${t.daily > 0 ? ` (${M(t.daily)} this month)` : ''}.</dd></div>
-      <div><dt>Installments and loans</dt><dd>Installments appear every month (e.g. 4/12) until the last payment, and what's left counts as debt. Loan repayments come from your loans under Loans, below.</dd></div>
+      <div><dt>Installments and loans</dt><dd>Installments appear every month (e.g. 4/12) until the last payment, and what's left counts as debt. Loans have their own group: the amount is the monthly repayment, with the balance still owed underneath. Add one with <b>+ Add</b> → Loan.</dd></div>
     </dl></div>`;
 }
 
@@ -2461,7 +2466,9 @@ function openForm({ title, fields, submitLabel = 'Save', onSubmit, after }) {
   const sym = esc(currencySymbol());
   // A 'segment' field (e.g. Commitment / Installment) shows only the fields whose `when` matches its value.
   const seg = fields.find((f) => f.type === 'segment');
-  const showing = (f) => !f.when || !seg || f.when === seg.value;
+  // `when` can be one segment value or a list of them (e.g. ['once', 'installment']).
+  const whenOk = (f, v) => !f.when || [].concat(f.when).includes(v);
+  const showing = (f) => !seg || whenOk(f, seg.value);
   const body = fields.map((f) => {
     const id = `f-${f.name}`;
     const v = f.value == null ? '' : f.value;
@@ -2474,7 +2481,7 @@ function openForm({ title, fields, submitLabel = 'Save', onSubmit, after }) {
       return `<div class="field"><span>${esc(f.label)}</span><div class="icon-pick" role="radiogroup" aria-label="${esc(f.label)}">${Object.keys(HICONS).map((k) =>
         `<label title="${k}"><input type="radio" name="${f.name}" value="${k}"${k === v ? ' checked' : ''} aria-label="${k}"><span>${hIco(k)}</span></label>`).join('')}</div></div>`;
     }
-    if (f.type === 'note') return `<p class="form-note"${f.when ? ` data-when="${f.when}"` : ''}${showing(f) ? '' : ' hidden'}>${esc(f.label)}</p>`;
+    if (f.type === 'note') return `<p class="form-note"${f.when ? ` data-when="${[].concat(f.when).join(' ')}"` : ''}${showing(f) ? '' : ' hidden'}>${esc(f.label)}</p>`;
     let input;
     if (f.type === 'select') {
       const opts = f.options.concat(f.allowNew ? [{ value: NEW_OPTION, label: '+ New category…' }] : []);
@@ -2493,7 +2500,7 @@ function openForm({ title, fields, submitLabel = 'Save', onSubmit, after }) {
       input = `<input type="${f.type || 'text'}" id="${id}" name="${f.name}" value="${esc(v)}" placeholder="${esc(f.placeholder || '')}" maxlength="80" autocomplete="off">`;
     }
     const hint = f.hint ? `<small>${esc(f.hint)}</small>` : '';
-    const when = f.when ? ` data-when="${f.when}"${showing(f) ? '' : ' hidden'}` : '';
+    const when = f.when ? ` data-when="${[].concat(f.when).join(' ')}"${showing(f) ? '' : ' hidden'}` : '';
     return `<label class="field" for="${id}"${when}><span>${esc(f.label)}${f.required ? '' : ' <small>(optional)</small>'}</span>${input}${hint}</label>`;
   }).join('');
   showModal(title, `<form id="modalForm" novalidate>${body}<p class="form-error" hidden></p>
@@ -2507,7 +2514,7 @@ function openForm({ title, fields, submitLabel = 'Save', onSubmit, after }) {
   });
   if (seg) {
     $$(`input[name="${seg.name}"]`, form).forEach((r) => r.addEventListener('change', () => {
-      $$('[data-when]', form).forEach((w) => { w.hidden = w.dataset.when !== r.value; });
+      $$('[data-when]', form).forEach((w) => { w.hidden = !w.dataset.when.split(' ').includes(r.value); });
       $('.form-error', form).hidden = true;
       if (seg.onChange) seg.onChange(r.value, form);
     }));
@@ -2518,7 +2525,7 @@ function openForm({ title, fields, submitLabel = 'Save', onSubmit, after }) {
     if (seg) vals[seg.name] = form.elements[seg.name].value;
     for (const f of fields) {
       if (f.type === 'segment' || f.type === 'note') continue;
-      if (f.when && f.when !== vals[seg.name]) continue;
+      if (seg && !whenOk(f, vals[seg.name])) continue;
       const el = form.elements[f.name];
       if (f.type === 'checkbox') { vals[f.name] = el.checked; continue; }
       if (f.type === 'icons') { vals[f.name] = el.value || f.value; continue; }
@@ -2714,21 +2721,29 @@ function addExpense() {
     title: 'Add expense',
     submitLabel: 'Add expense',
     fields: [
-      { name: 'kind', label: 'Type', type: 'segment', value: 'once',
-        options: [{ value: 'once', label: 'Commitment' }, { value: 'installment', label: 'Installment' }],
-        onChange: (k, form) => { $('button[type=submit]', form).textContent = k === 'installment' ? 'Add installment' : 'Add expense'; } },
+      { name: 'kind', label: 'Expense type', type: 'segment', value: 'once',
+        options: [{ value: 'once', label: 'Commitment' }, { value: 'installment', label: 'Installment' }, { value: 'loan', label: 'Loan' }],
+        onChange: (k, form) => { $('button[type=submit]', form).textContent = k === 'installment' ? 'Add installment' : k === 'loan' ? 'Add loan' : 'Add expense'; } },
       { name: 'instNote', type: 'note', when: 'installment', label: 'Set it up once. It appears in your expenses every month (e.g. 3/12) until the last payment.' },
-      categoryField(),
+      { name: 'loanNote', type: 'note', when: 'loan', label: 'Enter what you still owe and your monthly repayment. The repayment counts as spending, and each new month the balance goes down by it.' },
+      { ...categoryField(), when: ['once', 'installment'] },
       { name: 'label', label: 'Description', placeholder: 'e.g. Groceries, Netflix, Petrol', when: 'once' },
       { name: 'amount', label: 'Amount', type: 'number', required: true, when: 'once' },
       { name: 'name', label: 'What is it for?', required: true, requiredMsg: 'Please say what the installment is for.', placeholder: 'e.g. iPhone 16 (Maybank CC)', when: 'installment' },
       { name: 'monthly', label: 'Monthly payment', type: 'number', required: true, when: 'installment' },
       { name: 'months', label: 'Number of months', type: 'int', required: true, min: 1, max: 120, placeholder: 'e.g. 12', when: 'installment' },
       { name: 'start', label: 'First payment month', type: 'month', required: true, value: ui.month, placeholder: 'YYYY-MM', when: 'installment',
-        hint: 'Already started? Pick the month of your first payment and the app counts from there.' }
+        hint: 'Already started? Pick the month of your first payment and the app counts from there.' },
+      { name: 'loanName', label: 'Name', required: true, requiredMsg: 'Please name the loan.', placeholder: 'e.g. Car loan, Visa card', when: 'loan' },
+      { name: 'loanType', label: 'Loan type', type: 'select', required: true, options: DEBT_TYPES, value: 'Car loan', when: 'loan' },
+      { name: 'balance', label: 'Outstanding balance', type: 'number', required: true, when: 'loan' },
+      { name: 'monthlyPayment', label: 'Monthly repayment', type: 'number', when: 'loan' }
     ],
     onSubmit(v) {
-      if (v.kind === 'installment') {
+      if (v.kind === 'loan') {
+        cur().debts.push({ id: uid(), name: v.loanName, type: v.loanType, balance: v.balance, monthlyPayment: v.monthlyPayment });
+        toast('Loan added');
+      } else if (v.kind === 'installment') {
         if (!MONTH_RE.test(v.start)) return 'Please enter the first payment month as YYYY-MM.';
         const p = { id: uid(), name: v.name, categoryId: v.categoryId, monthly: v.monthly, months: v.months, start: v.start };
         state.installments.push(p);
@@ -3168,11 +3183,11 @@ document.addEventListener('click', (e) => {
       break;
     }
     case 'collapse-groups':
-      state.settings.collapsed = b.dataset.mode === 'collapse' ? ['once', 'inst', 'daily'] : [];
+      state.settings.collapsed = b.dataset.mode === 'collapse' ? ['once', 'inst', 'daily', 'loans'] : [];
       save(); $('#expList').innerHTML = expenseListHtml();
       break;
     case 'clear-search': setSearch(b.dataset.target, '', true); break;
-    case 'update-loans': openFin('budget', 'debtsSection'); break;
+    case 'update-loans': openFin('budget', 'xg-loans'); break;
     case 'fin-open': openFin(b.dataset.side, b.dataset.anchor); break;
     case 'fin-side': state.settings.finSide = b.dataset.side; save(); renderPanel('finance'); break;
     case 'toggle-series': {
@@ -3355,11 +3370,11 @@ sortable($('#tabPanel'), {
   axis: 'y',
   done(list, rows) {
     const kind = list.dataset.sort;
-    const key = kind === 'installments' ? 'expenses' : kind;
+    const key = kind === 'installments' || kind === 'loans' ? 'expenses' : kind;
     const ids = rows.map((r) => r.dataset.id);
     const was = state.settings.sort[key];
     freezeSort(key);
-    const arr = kind === 'installments' ? state.installments : cur()[kind];
+    const arr = kind === 'installments' ? state.installments : kind === 'loans' ? cur().debts : cur()[kind];
     reorderSubset(arr, ids);
     state.settings.sort[key] = 'custom';
     save();
