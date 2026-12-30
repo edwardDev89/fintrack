@@ -418,18 +418,18 @@
   .n-setup b { font-size: 15px; }
   .n-setup p { margin: 6px 0 12px; font-size: 13px; color: var(--text-2); }
   .w-checks { margin-top: 22px; }
-  .n-info { display: inline-grid; place-items: center; vertical-align: -6px; margin-left: 4px; color: var(--muted); border: 0; background: transparent; }
+  .w-bhead { display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--border); }
+  .w-btog { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 8px 2px; border: 0; background: transparent; color: var(--muted); font: inherit; font-size: 12px; text-align: left; cursor: pointer; }
+  .w-btog h4 { margin: 0; }
+  .w-btog svg.chev { width: 16px; height: 16px; margin-left: auto; transition: transform .15s; }
+  .w-btog[aria-expanded="true"] svg.chev { transform: rotate(180deg); }
+  .w-checks .h-list .row:first-child { border-top: 0; }
+  .w-bempty { font-size: 12.5px; margin: 10px 2px; }
+  .n-title { display: flex; align-items: center; gap: 2px; }
+  .n-info { margin: -6px 0; color: var(--muted); border: 0; background: transparent; }
   .n-info svg.i { width: 17px; height: 17px; }
   .n-how { background: transparent; font-size: 13.5px; }
   .n-how dl { padding: 0; gap: 12px; }
-  .w-chk { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px; border: 0; border-radius: 14px; background: var(--surface-2); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
-  .w-chk .h-ico { background: var(--surface); }
-  .w-chk-t { flex: 1; min-width: 0; }
-  .w-chk-t b { display: block; font-size: 14px; }
-  .w-chk-t small { font-size: 12px; color: var(--muted); }
-  .w-chk svg.chev { width: 18px; height: 18px; color: var(--muted); transition: transform .15s; }
-  .w-chk[aria-expanded="true"] svg.chev { transform: rotate(180deg); }
-  .w-chk-add { display: flex; justify-content: flex-end; margin: 10px 0 2px; }
   .n-today { padding: 16px; border-radius: 16px; background: var(--surface-2); margin-bottom: 18px; }
   .n-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
   .n-lbl, .n-sec h4 { font-size: 11.5px; font-weight: 650; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
@@ -515,8 +515,10 @@
 
   /* Modal */
   .modal-backdrop { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 16px; background: rgba(10, 11, 14, .45); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); animation: fade .15s ease-out; }
-  .modal { width: 100%; max-width: 420px; max-height: calc(100vh - 32px); overflow: auto; background: var(--surface); border: 1px solid var(--border); border-radius: 20px; box-shadow: var(--shadow-lg); padding: 22px; animation: pop .2s cubic-bezier(.2, .8, .2, 1); }
-  .modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+  /* The title stays put and only the content scrolls, inside the rounded card; dvh keeps it above Safari's toolbar. */
+  .modal { width: 100%; max-width: 420px; max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); display: flex; flex-direction: column; overflow: hidden; background: var(--surface); border: 1px solid var(--border); border-radius: 20px; box-shadow: var(--shadow-lg); animation: pop .2s cubic-bezier(.2, .8, .2, 1); }
+  .modal-head { display: flex; justify-content: space-between; align-items: center; flex: none; padding: 22px 22px 16px; }
+  #modalBody { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 22px 12px; margin-bottom: 10px; scrollbar-width: thin; }
   .modal-head h3 { font-size: 17px; font-weight: 640; }
   .modal p.msg { margin: 0 0 20px; color: var(--text-2); }
   .field { display: grid; gap: 6px; margin-bottom: 14px; }
@@ -2076,24 +2078,16 @@ function hSpark(it, list) {
 }
 const hHeadActions = (list, id) => actions(list, id);
 
-// Checks sit at the bottom of Wellness as one summary row (items, anything out of range, last reading); tap to open the list.
+// Body info sits at the bottom of Wellness: a heading you tap to show or hide a simple list, like Notes.
 function checksSection() {
   const H = state.health, open = state.settings.checksOpen;
-  const latest = (it) => { const l = hEntries(it.id); return l[l.length - 1]; };
-  const outN = H.items.filter((it) => { const last = latest(it), st = last && hStatus(it, last.value); return st && st[0] === 'out'; }).length;
-  const ranged = H.items.some((it) => latest(it) && hStatus(it, latest(it).value));
-  const all = H.entries.map((e) => e.date).sort();
-  const bits = [];
-  if (outN) bits.push(`<span class="h-st out">⚠ ${outN} out of range</span>`);
-  else if (ranged) bits.push('<span class="h-st ok">✓ all in range</span>');
-  if (all.length) bits.push(`last ${esc(fmtDay(all[all.length - 1], { day: 'numeric', month: 'short' }))}`);
-  const title = H.items.length ? `${H.items.length} item${H.items.length === 1 ? '' : 's'}` : 'No body info yet';
-  const sub = H.items.length ? bits.join(' · ') || 'Tap to see them' : 'Add one';
-  const list = !open ? '' : `<div class="w-chk-add"><button class="btn btn-primary" data-action="add" data-list="hitems">${I.plus}Item</button></div>` +
-    (H.items.length ? checksListHtml() : emptyList('Add items like <b>LDL cholesterol</b> or <b>fasting glucose</b>, pick an icon and copy the target range from your lab report.'));
-  return `<div class="n-sec w-checks"><h4>Body info</h4>
-      <button type="button" class="w-chk" data-action="checks-toggle" aria-expanded="${open}"><span class="h-ico">${hIco('flask')}</span>
-        <span class="w-chk-t"><b>${title}</b><small>${sub}</small></span>${I.chev}</button>${list}</div>`;
+  const outN = H.items.filter((it) => { const l = hEntries(it.id), last = l[l.length - 1], st = last && hStatus(it, last.value); return st && st[0] === 'out'; }).length;
+  const sum = H.items.length ? `${H.items.length} item${H.items.length === 1 ? '' : 's'}${outN ? ` · <span class="h-st out">⚠ ${outN} out of range</span>` : ''}` : 'none yet';
+  const body = !open ? '' : H.items.length ? checksListHtml()
+    : '<p class="muted w-bempty">Keep your check-up results here, e.g. LDL cholesterol, fasting glucose or blood pressure, with the target range from your lab report.</p>';
+  return `<div class="n-sec w-checks">
+      <div class="w-bhead"><button type="button" class="w-btog" data-action="checks-toggle" aria-expanded="${open}"><h4>Body info</h4><span>${sum}</span>${I.chev}</button>
+        <button type="button" class="stat-go" data-action="add" data-list="hitems">${I.plus}Add</button></div>${body}</div>`;
 }
 function checksListHtml() {
   const H = state.health;
@@ -2104,8 +2098,8 @@ function checksListHtml() {
     if (st) subBits.push(`<span class="h-st ${st[0]}">${st[1]}</span>`);
     if (last) subBits.push(`<span>${esc(fmtDay(last.date, { day: 'numeric', month: 'short', year: 'numeric' }))}</span>`);
     else subBits.push('<span>Tap to add a value</span>');
-    const value = last ? `${esc(fmtNum(last.value))}${it.unit ? ` <span class="h-unit">${esc(it.unit)}</span>` : ''}` : '<span class="muted">–</span>';
-    let html = row('hitems', it.id, it.name, subBits.join(''), value, { cls: 'link-row', attrs: `data-action="h-open" aria-expanded="${open}"`, lead: `<span class="h-ico">${hIco(it.icon)}</span>` });
+    const value = last ? `${esc(fmtNum(last.value))}${it.unit ? ` <span class="h-unit">${esc(it.unit)}</span>` : ''}` : '<span class="muted">No value yet</span>';
+    let html = row('hitems', it.id, '', subBits.join(''), '', { cls: 'link-row', attrs: `data-action="h-open" aria-expanded="${open}"`, kicker: esc(it.name), titleHtml: value });
     if (open) {
       const range = hRange(it);
       html += `<li class="h-detail">${hSpark(it, list)}<div class="h-dhead">${range ? `<p class="muted h-range">${esc(range)}</p>` : ''}<button class="btn btn-ghost" data-action="h-value" data-id="${esc(it.id)}">${I.plus}Add value</button></div>
@@ -2254,7 +2248,7 @@ function nChart(p) {
 
 function nutritionHtml() {
   const p = nPlan();
-  const head = (sub, btns) => `<div class="panel-head"><div><h3>Wellness${p ? `<button type="button" class="icon-btn sm n-info" data-action="n-how" aria-label="How it works" title="How it works">${I.info}</button>` : ''}</h3><p>${sub}</p></div><div class="chips">${btns}</div></div>`;
+  const head = (sub, btns) => `<div class="panel-head"><div><h3 class="n-title">Wellness${p ? `<button type="button" class="icon-btn sm n-info" data-action="n-how" aria-label="How it works" title="How it works">${I.info}</button>` : ''}</h3><p>${sub}</p></div><div class="chips">${btns}</div></div>`;
   if (!p) {
     return head('Nutrition targets and your health checks', '') +
       `<div class="n-today n-setup"><b>Nutrition</b><p>Log your weight each morning and the calories you eat. FinHealth works out how much to eat to <b>lose fat</b>, <b>maintain</b> or <b>build muscle</b>, then checks your real burn from your weight trend every week and fine-tunes your target.</p>
@@ -2677,7 +2671,7 @@ function editItem(list, id, after) {
         if (!(v.capital > 0)) { delete v.capital; if (item) delete item.capital; }
       }
       if (item) Object.assign(item, v); else arr.push({ id: uid(), ...v });
-      if (list === 'hitems' && !item) ui.hOpen = arr[arr.length - 1].id;
+      if (list === 'hitems' && !item) { ui.hOpen = arr[arr.length - 1].id; state.settings.checksOpen = true; }
       let msg = item ? `${cap} updated` : `${cap} added`;
       if (list === 'daily' && !v.date.startsWith(ui.month + '-')) msg += ` · moved to ${monthLabel(v.date.slice(0, 7))}`;
       toast(list === 'installments' ? instToast(v, msg) : msg);
