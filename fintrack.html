@@ -1762,9 +1762,9 @@ function reorderSubset(arr, ids) {
 function freezeSort(key) {
   if (state.settings.sort[key] === 'custom') return;
   if (key === 'expenses') {
-    const [once, inst] = expenseGroups();
-    reorderSubset(cur().expenses, sortList('expenses', once[2], EXP_GET).map((x) => x.id));
-    reorderSubset(state.installments, sortList('expenses', inst[2], EXP_GET).map((x) => x.id));
+    const g = Object.fromEntries(expenseGroups().map((x) => [x[0], x[2]]));
+    reorderSubset(cur().expenses, sortList('expenses', g.once, EXP_GET).map((x) => x.id));
+    reorderSubset(state.installments, sortList('expenses', g.inst, EXP_GET).map((x) => x.id));
   } else reorderSubset(cur()[key], sortList(key, cur()[key], key === 'assets' ? ASSET_GET : DEBT_GET).map((x) => x.id));
 }
 const actions = (list, id) => `
@@ -1803,7 +1803,8 @@ function expenseGroups() {
   const inst = activeInstallments(ui.month).map(({ p, s }) => ({ list: 'installments', id: p.id, title: p.name, cat: catName(p.categoryId), amount: p.monthly, p, s, _i: state.installments.indexOf(p) }));
   // Each daily entry is its own item; the Daily group shows them by day. `cat` (Today, Yesterday, Mon 21 Dec) is searchable too.
   const daily = t.dailyCount ? dailyIn(ui.month).map((e) => ({ list: 'daily', id: e.id, title: e.label, cat: dayLabel(e.date), amount: e.amount, date: e.date })) : [];
-  return [['once', 'Commitments', once], ['inst', 'Installments', inst], ['daily', 'Daily', daily]];
+  // Daily first (it only has entries when daily tracking is on), then Commitments and Installments.
+  return [['daily', 'Daily', daily], ['once', 'Commitments', once], ['inst', 'Installments', inst]];
 }
 
 
@@ -1816,7 +1817,7 @@ function expenseRow(x, q, kicker) {
   return row(x.list, x.id, '', sub, esc(money(x.amount)), { titleHtml: hl(x.title, q), kicker });
 }
 
-// Grouped (Commitments · Installments · Daily), in the chosen sort order inside each group. Every group can be
+// Grouped (Daily · Commitments · Installments), in the chosen sort order inside each group. Every group can be
 // collapsed (FinHealth remembers which), except while searching.
 function expenseListHtml() {
   const q = (ui.expQ || '').trim();
@@ -1978,7 +1979,7 @@ const PANELS = {
     </div>`;
 
     const extra = `<button type="button" class="icon-btn sort-btn" data-action="manage-categories" aria-label="Categories" title="Categories">${I.tag}</button>`;
-    const head = panelHead(`Expenses${infoBtn('budget-how', 'How the budget works')}`, '', 'expenses', 'Add expense', extra);
+    const head = panelHead(`Expenses${infoBtn('budget-how', 'How the budget works')}`, '', 'expenses', 'Add', extra);
     const hasItems = expenseGroups().some((g) => g[2].length);
     const expenses = `<div class="section">${hasItems ? searchBox('exp', ui.expQ, 'Search expenses', expenseGroups().some((g) => g[2].length > 1) ? 'expenses' : '') : ''}<div id="expList">${expenseListHtml()}</div></div>`;
 
