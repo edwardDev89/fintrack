@@ -425,7 +425,10 @@
   .w-btog[aria-expanded="true"] svg.chev { transform: rotate(180deg); }
   .w-checks .h-list .row:first-child { border-top: 0; }
   .w-bempty { font-size: 12.5px; margin: 10px 2px; }
-  .n-title { display: flex; align-items: center; gap: 2px; }
+  .panel-head h3 { display: flex; align-items: center; gap: 2px; }
+  .w-add { display: inline-flex; align-items: center; gap: 4px; flex: none; padding: 4px 10px; border: 0; border-radius: 999px; background: transparent; color: var(--text-2); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; transition: background-color .15s; }
+  .w-add:hover { background: var(--surface-2); }
+  .w-add svg.i { width: 14px; height: 14px; }
   .n-info { margin: -6px 0; color: var(--muted); border: 0; background: transparent; }
   .n-info svg.i { width: 17px; height: 17px; }
   .n-how { background: transparent; font-size: 13.5px; }
@@ -1514,7 +1517,7 @@ function fireChart(p, goal, label, fa, sel) {
 }
 function fireSection() {
   const p = firePlan();
-  const head = panelHead('FIRE plan', 'When your investments could pay for your life', '', '', `<button class="btn btn-ghost" data-action="edit-fire">${I.edit}${p ? 'Edit' : 'Set up'}</button>`);
+  const head = panelHead(`FIRE plan${p && p.spend > 0 ? infoBtn('fire-how', 'How FIRE works') : ''}`, 'When your investments could pay for your life', '', '', `<button class="btn btn-ghost" data-action="edit-fire">${I.edit}${p ? 'Edit' : 'Set up'}</button>`);
   const wrap = (html) => `<div class="fire-sec" id="fireSection">${head}${html}</div>`;
   if (!p) return wrap(emptyList('Enter your age and when you\'d like to retire. FinHealth works out your FIRE number and FIRE age from your spending and saving.'));
   if (!(p.spend > 0)) return wrap(emptyList('Log a month of spending in Budget, or set your retirement spending in <b>Edit</b>, to see your FIRE number.'));
@@ -1554,22 +1557,20 @@ function fireSection() {
   return wrap(seg + box + fireChart(p, T, name, fa, sel) +
     `<div class="fire-legend"><span><i style="background:var(--text)"></i>Now: ${esc(money(p.invest))}/mo</span><span><i style="background:var(--pos)"></i>+${esc(money(500))}/mo</span><span><i style="background:var(--warn)"></i>${name} number</span></div>` +
     (ages.length ? `<div class="fire-ages" role="group" aria-label="See your money at age">${ages.map((a) => `<button type="button" data-action="fire-at" data-age="${a}" aria-pressed="${a === sel}">${a}</button>`).join('')}</div><div class="fire-at">${at}</div>` : '') +
-    lines + note + fireHow(p));
+    lines + note);
 }
-// A short, plain explanation of the maths, using your own numbers.
-function fireHow(p) {
+// "How FIRE works": a short, plain explanation of the maths with your own numbers (opened from the ⓘ).
+function fireHowHtml(p) {
   const F = p.F, yearly = p.spend * 12, real = (p.r * 100).toFixed(1);
-  return `<details class="fire-how"${ui.fireHow ? ' open' : ''} data-how>
-      <summary>How FIRE works</summary>
-      <dl>
+  return `<div class="fire-how n-how"><dl>
         <div><dt>FIRE number</dt><dd><code>yearly spending ÷ withdrawal rate</code><br>${esc(money(yearly))} ÷ ${F.swr}% = <b>${esc(money(p.target))}</b> (about ${Math.round(100 / F.swr)}× your yearly spending). With this much invested, taking out ${F.swr}% a year should last 30+ years.</dd></div>
         <div><dt>Withdrawal rate</dt><dd>The share of your invested money you take out each year to live on. A lower rate needs a bigger FIRE number but is less likely to run out: 4% suits about 30 years of retirement, 3–3.5% if you retire very early.</dd></div>
         <div><dt>FIRE age</dt><dd>When your invested money reaches the FIRE number. It grows by your return minus inflation (${F.ret}% − ${F.infl}% ≈ ${real}% a year) plus the ${esc(money(p.invest))} you invest each month.</dd></div>
         <div><dt>Lean and Fat FIRE</dt><dd>The same, for a simpler life (70% of your spending) or a more comfortable one (150%). Switch with Lean · FIRE · Fat at the top.</dd></div>
         <div><dt>EPF</dt><dd>${F.epf ? `Counted in your invested money, but it unlocks at ${EPF_AGE}. Retiring earlier means having enough outside EPF to cover the years until then.` : `Not counted, so the plan only uses money you can reach any time. Your EPF is an extra cushion from ${EPF_AGE} (you can count it in Edit).`}</dd></div>
+        <div><dt>Spending</dt><dd>${F.spend == null ? `Your average over the last 6 months, ${esc(money(p.spend))} a month, counting all your costs including loan and installment repayments.` : `The ${esc(money(p.spend))} a month you set in Edit.`}</dd></div>
         <div><dt>Good to know</dt><dd>Everything is in today's ringgit. Returns go up and down, so treat this as a guide, not financial advice.</dd></div>
-      </dl>
-    </details>`;
+      </dl></div>`;
 }
 
 function editFire() {
@@ -1765,6 +1766,8 @@ const row = (list, id, title, sub, value, opts = {}) => `
     <div class="row-value">${value}</div>${actions(list, id)}
   </li>`;
 const emptyList = (msg) => `<div class="empty-list">${msg}</div>`;
+// A small ⓘ beside a heading that opens a "how it works" sheet (tap on phones, hover hint on computers).
+const infoBtn = (action, label) => `<button type="button" class="icon-btn sm n-info" data-action="${action}" aria-label="${label}" title="${label}">${I.info}</button>`;
 
 // Escapes text and wraps the first case-insensitive match of q in <mark>.
 function hl(s, q) {
@@ -1980,7 +1983,7 @@ const PANELS = {
     </div>`;
 
     const extra = `<button class="btn btn-ghost" data-action="manage-categories">${I.plus}Categories</button>`;
-    const head = panelHead('Monthly expenses', '', 'expenses', 'Add expense', extra);
+    const head = panelHead(`Monthly expenses${infoBtn('budget-how', 'How the budget works')}`, '', 'expenses', 'Add expense', extra);
     const hasItems = expenseGroups().some((g) => g[2].length);
     const expenses = `<div class="section">${hasItems ? searchBox('exp', ui.expQ, 'Search expenses', expenseGroups().some((g) => g[2].length > 1) ? 'expenses' : '') : ''}<div id="expList">${expenseListHtml()}</div></div>`;
 
@@ -1992,6 +1995,19 @@ const PANELS = {
     return box + (state.settings.daily ? dailySection() : '') + head + expenses + loans;
   }
 };
+
+// "How the budget works", opened from the ⓘ next to Monthly expenses, with this month's numbers.
+function budgetHowHtml() {
+  const t = totals(ui.month), M = (v) => esc(money(v));
+  const rate = t.income > 0 ? Math.round(((t.income - t.spent) / t.income) * 100) : null;
+  return `<div class="fire-how n-how"><dl>
+      <div><dt>Spent</dt><dd>Expenses + daily spending + installments + loan repayments<br>${M(t.expenses)} + ${M(t.daily)} + ${M(t.instPay)} + ${M(t.payments)} = <b>${M(t.spent)}</b></dd></div>
+      <div><dt>Leftover</dt><dd>Income + carried over − spent<br>${M(t.income)} ${t.carried < 0 ? '−' : '+'} ${M(Math.abs(t.carried))} − ${M(t.spent)} = <b>${M(t.left)}</b></dd></div>
+      <div><dt>Carried over</dt><dd>Each month's leftover moves into the next month automatically, so it works as a running buffer. Tap <b>Edit</b> next to it to adjust it, e.g. after moving some into investments. It's a budgeting view only and doesn't change your net worth.</dd></div>
+      <div><dt>Savings rate</dt><dd>(Income − spent) ÷ income${rate != null ? ` = <b>${rate}%</b>` : ''}. Carried-over money isn't counted, so it shows how much of this month's income you kept.</dd></div>
+      <div><dt>Installments and loans</dt><dd>Installments appear every month (e.g. 4/12) until the last payment, and what's left counts as debt. Loan repayments come from your loans in Wealth → Debts.</dd></div>
+    </dl></div>`;
+}
 
 // Daily spending, at the top of Budget when daily tracking is on: month totals, quick-add and the latest days.
 function dailySection() {
@@ -2087,7 +2103,7 @@ function checksSection() {
     : '<p class="muted w-bempty">Keep your check-up results here, e.g. LDL cholesterol, fasting glucose or blood pressure, with the target range from your lab report.</p>';
   return `<div class="n-sec w-checks">
       <div class="w-bhead"><button type="button" class="w-btog" data-action="checks-toggle" aria-expanded="${open}"><h4>Body info</h4><span>${sum}</span>${I.chev}</button>
-        <button type="button" class="stat-go" data-action="add" data-list="hitems">${I.plus}Add</button></div>${body}</div>`;
+        <button type="button" class="w-add" data-action="add" data-list="hitems">${I.plus}Add</button></div>${body}</div>`;
 }
 function checksListHtml() {
   const H = state.health;
@@ -2248,7 +2264,7 @@ function nChart(p) {
 
 function nutritionHtml() {
   const p = nPlan();
-  const head = (sub, btns) => `<div class="panel-head"><div><h3 class="n-title">Wellness${p ? `<button type="button" class="icon-btn sm n-info" data-action="n-how" aria-label="How it works" title="How it works">${I.info}</button>` : ''}</h3><p>${sub}</p></div><div class="chips">${btns}</div></div>`;
+  const head = (sub, btns) => `<div class="panel-head"><div><h3>Wellness${p ? infoBtn('n-how', 'How it works') : ''}</h3><p>${sub}</p></div><div class="chips">${btns}</div></div>`;
   if (!p) {
     return head('Nutrition targets and your health checks', '') +
       `<div class="n-today n-setup"><b>Nutrition</b><p>Log your weight each morning and the calories you eat. FinHealth works out how much to eat to <b>lose fat</b>, <b>maintain</b> or <b>build muscle</b>, then checks your real burn from your weight trend every week and fine-tunes your target.</p>
@@ -3108,6 +3124,8 @@ document.addEventListener('click', (e) => {
       break;
     }
     case 'n-how': { const p = nPlan(); if (p) showModal('How it works', nHowHtml(p)); break; }
+    case 'fire-how': { const p = firePlan(); if (p && p.spend > 0) showModal('How FIRE works', fireHowHtml(p)); break; }
+    case 'budget-how': showModal('How the budget works', budgetHowHtml()); break;
     case 'n-reset': state.nutrition.tdee = null; persist(); toast('Back to the starting formula'); break;
     case 'sort-menu': openSortMenu(b); break;
     case 'set-sort': {
@@ -3191,12 +3209,7 @@ document.addEventListener('keydown', (e) => {
     setSearch(e.target.id === 'expSearch' ? 'exp' : 'daily', '', true);
   }
 }, true);
-// Remember whether "How FIRE works" is open, so tapping an age doesn't close it.
-document.addEventListener('toggle', (e) => {
-  if (!e.target.matches) return;
-  if (e.target.matches('[data-how]')) ui.fireHow = e.target.open;
 
-}, true);
 document.addEventListener('change', (e) => {
   if (e.target.id === 'dailyDate') setDailyDate(e.target.value);
   if (e.target.id === 'dailyToggle') {
