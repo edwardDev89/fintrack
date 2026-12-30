@@ -208,6 +208,15 @@
   .fire-lines .ln span:first-child { color: var(--muted); }
   .fire-lines .ln b { white-space: nowrap; }
   .fire-note { margin-top: 8px; font-size: 12px; color: var(--muted); }
+  .fire-how { margin-top: 10px; border-radius: 12px; background: var(--surface-2); font-size: 13px; }
+  .fire-how summary { padding: 10px 12px; cursor: pointer; font-weight: 600; list-style: none; display: flex; align-items: center; gap: 6px; }
+  .fire-how summary::-webkit-details-marker { display: none; }
+  .fire-how summary::after { content: '›'; margin-left: auto; color: var(--muted); transition: transform .15s; }
+  .fire-how[open] summary::after { transform: rotate(90deg); }
+  .fire-how dl { margin: 0; padding: 0 12px 12px; display: grid; gap: 10px; }
+  .fire-how dt { font-weight: 650; }
+  .fire-how dd { margin: 2px 0 0; color: var(--text-2); line-height: 1.5; }
+  .fire-how code { font: inherit; font-weight: 600; color: var(--text); }
   .notes-card .list { margin-top: 6px; }
   .notes-card .stat-sub { margin: 8px 0 2px; }
   .note-copy { height: 30px; padding: 0 12px; font-size: 12px; }
@@ -1485,8 +1494,23 @@ function fireSection() {
   return wrap(box + tiers + fireChart(p, fa, sel) +
     `<div class="fire-legend"><span><i style="background:var(--text)"></i>Now: ${esc(money(p.invest))}/mo</span><span><i style="background:var(--pos)"></i>+${esc(money(500))}/mo</span><span><i style="background:var(--warn)"></i>FIRE number</span></div>` +
     (ages.length ? `<div class="fire-ages" role="group" aria-label="See your money at age">${ages.map((a) => `<button type="button" data-action="fire-at" data-age="${a}" aria-pressed="${a === sel}">${a}</button>`).join('')}</div><div class="fire-at">${at}</div>` : '') +
-    lines + note);
+    lines + note + fireHow(p));
 }
+// A short, plain explanation of the maths, using your own numbers.
+function fireHow(p) {
+  const F = p.F, yearly = p.spend * 12, real = (p.r * 100).toFixed(1);
+  return `<details class="fire-how"${ui.fireHow ? ' open' : ''} data-how>
+      <summary>How FIRE works</summary>
+      <dl>
+        <div><dt>FIRE number</dt><dd><code>yearly spending ÷ withdrawal rate</code><br>${esc(money(yearly))} ÷ ${F.swr}% = <b>${esc(money(p.target))}</b> (about ${Math.round(100 / F.swr)}× your yearly spending). With this much invested, taking out ${F.swr}% a year should last 30+ years.</dd></div>
+        <div><dt>FIRE age</dt><dd>When your invested money reaches the FIRE number. It grows by your return minus inflation (${F.ret}% − ${F.infl}% ≈ ${real}% a year) plus the ${esc(money(p.invest))} you invest each month.</dd></div>
+        <div><dt>Lean and Fat FIRE</dt><dd>The same, for a simpler life (70% of your spending) or a more comfortable one (150%).</dd></div>
+        <div><dt>EPF</dt><dd>Counted in your invested money, but it unlocks at ${EPF_AGE}. Retiring earlier means having enough outside EPF to cover the years until then.</dd></div>
+        <div><dt>Good to know</dt><dd>Everything is in today's ringgit. Returns go up and down, so treat this as a guide, not financial advice.</dd></div>
+      </dl>
+    </details>`;
+}
+
 function editFire() {
   const F = state.fire, a = fireAuto();
   openForm({
@@ -2779,6 +2803,8 @@ document.addEventListener('keydown', (e) => {
     setSearch(e.target.id === 'expSearch' ? 'exp' : 'daily', '', true);
   }
 }, true);
+// Remember whether "How FIRE works" is open, so tapping an age doesn't close it.
+document.addEventListener('toggle', (e) => { if (e.target.matches && e.target.matches('[data-how]')) ui.fireHow = e.target.open; }, true);
 document.addEventListener('change', (e) => {
   if (e.target.id === 'dailyDate') setDailyDate(e.target.value);
   if (e.target.id === 'dailyToggle') {
