@@ -418,6 +418,10 @@
   .n-setup b { font-size: 15px; }
   .n-setup p { margin: 6px 0 12px; font-size: 13px; color: var(--text-2); }
   .w-checks { margin-top: 22px; }
+  .n-info { display: inline-grid; place-items: center; vertical-align: -6px; margin-left: 4px; color: var(--muted); border: 0; background: transparent; }
+  .n-info svg.i { width: 17px; height: 17px; }
+  .n-how { background: transparent; font-size: 13.5px; }
+  .n-how dl { padding: 0; gap: 12px; }
   .w-chk { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px; border: 0; border-radius: 14px; background: var(--surface-2); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
   .w-chk .h-ico { background: var(--surface); }
   .w-chk-t { flex: 1; min-width: 0; }
@@ -750,6 +754,7 @@ const I = {
   receipt: ico('<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>'),
   cup: ico('<path d="M4 8h13v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z"/><path d="M17 10h1.5a2.5 2.5 0 0 1 0 5H17"/><path d="M8 2v3M12 2v3"/>'),
   target: ico('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>'),
+  info: ico('<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>'),
   wallet: ico('<path d="M19 7V5.5A1.5 1.5 0 0 0 17.5 4H5a2 2 0 0 0 0 4h14a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H5a2 2 0 0 1-2-2V6"/><path d="M16 14h.01"/>')
 };
 
@@ -2082,11 +2087,11 @@ function checksSection() {
   if (outN) bits.push(`<span class="h-st out">⚠ ${outN} out of range</span>`);
   else if (ranged) bits.push('<span class="h-st ok">✓ all in range</span>');
   if (all.length) bits.push(`last ${esc(fmtDay(all[all.length - 1], { day: 'numeric', month: 'short' }))}`);
-  const title = H.items.length ? `${H.items.length} item${H.items.length === 1 ? '' : 's'}` : 'No checks yet';
+  const title = H.items.length ? `${H.items.length} item${H.items.length === 1 ? '' : 's'}` : 'No body info yet';
   const sub = H.items.length ? bits.join(' · ') || 'Tap to see them' : 'Add one';
   const list = !open ? '' : `<div class="w-chk-add"><button class="btn btn-primary" data-action="add" data-list="hitems">${I.plus}Item</button></div>` +
     (H.items.length ? checksListHtml() : emptyList('Add items like <b>LDL cholesterol</b> or <b>fasting glucose</b>, pick an icon and copy the target range from your lab report.'));
-  return `<div class="n-sec w-checks"><h4>Checks</h4>
+  return `<div class="n-sec w-checks"><h4>Body info</h4>
       <button type="button" class="w-chk" data-action="checks-toggle" aria-expanded="${open}"><span class="h-ico">${hIco('flask')}</span>
         <span class="w-chk-t"><b>${title}</b><small>${sub}</small></span>${I.chev}</button>${list}</div>`;
 }
@@ -2249,7 +2254,7 @@ function nChart(p) {
 
 function nutritionHtml() {
   const p = nPlan();
-  const head = (sub, btns) => `<div class="panel-head"><div><h3>Wellness</h3><p>${sub}</p></div><div class="chips">${btns}</div></div>`;
+  const head = (sub, btns) => `<div class="panel-head"><div><h3>Wellness${p ? `<button type="button" class="icon-btn sm n-info" data-action="n-how" aria-label="How it works" title="How it works">${I.info}</button>` : ''}</h3><p>${sub}</p></div><div class="chips">${btns}</div></div>`;
   if (!p) {
     return head('Nutrition targets and your health checks', '') +
       `<div class="n-today n-setup"><b>Nutrition</b><p>Log your weight each morning and the calories you eat. FinHealth works out how much to eat to <b>lose fat</b>, <b>maintain</b> or <b>build muscle</b>, then checks your real burn from your weight trend every week and fine-tunes your target.</p>
@@ -2304,18 +2309,18 @@ function nutritionHtml() {
       return li;
     }).join('')}</ul></div>`;
   }
-  const fl = S.sex === 'f';
-  html += `<details class="fire-how"${ui.nHow ? ' open' : ''} data-nhow>
-      <summary>How it works</summary>
-      <dl>
+  return html;
+}
+// "How it works", opened from the ⓘ next to the Wellness title.
+function nHowHtml(p) {
+  const S = p.S, fl = S.sex === 'f', k = (v) => `${kcalFmt(v)} kcal`;
+  return `<div class="fire-how n-how"><dl>
         <div><dt>Your burn (TDEE)</dt><dd>It starts from your lean mass: (370 + 21.6 × ${fmtNum(Math.round(p.weight * (1 - S.bf / 100) * 10) / 10)} kg lean) × ${fl ? '1.55' : '1.5'} ≈ <b>${k(r10(p.formula))}</b>. After 3 weeks of logs FinHealth measures it: calories you ate a day + weight lost × 7,700 kcal ÷ 7, averaged over your last 4 weeks.</dd></div>
         <div><dt>Daily target</dt><dd>Burn ${p.adj < 0 ? '−' : '+'} ${k(Math.abs(p.adj))} for ${nRateText(p)} (1 kg of body weight ≈ 7,700 kcal). Never below ${k(p.floor)}.</dd></div>
         <div><dt>Pace</dt><dd>Suggested from your body fat: cut 0.3–0.7% of your weight a week (slower when you're leaner), or build muscle at ${fl ? '0.125–0.25' : '0.25–0.375'}% a week (faster for beginners). Above ${fl ? 30 : 20}% body fat, cutting comes first. You can set your own pace in Edit.</dd></div>
         <div><dt>Macros</dt><dd>Protein ${fmtNum(p.pm)} g per kg of body weight (${Math.round(p.pRange[0])}–${Math.round(p.pRange[1])} g is fine), fat ${Math.round(p.fatPct * 100)}% of calories, and carbs make up the rest.</dd></div>
         <div><dt>Tips</dt><dd>Weigh in every morning after the toilet and before eating. Daily weight jumps around; only the weekly average matters. Don't eat back exercise calories, because your activity is already in your burn. Apply a new target every 3–4 weeks.</dd></div>
-      </dl>
-    </details>`;
-  return html;
+      </dl></div>`;
 }
 
 function nSetup() {
@@ -3108,6 +3113,7 @@ document.addEventListener('click', (e) => {
       if (p && p.measured != null) { state.nutrition.tdee = r10(p.measured); persist(); toast(`New target applied · ${kcalFmt(nPlan().target)} kcal`); }
       break;
     }
+    case 'n-how': { const p = nPlan(); if (p) showModal('How it works', nHowHtml(p)); break; }
     case 'n-reset': state.nutrition.tdee = null; persist(); toast('Back to the starting formula'); break;
     case 'sort-menu': openSortMenu(b); break;
     case 'set-sort': {
@@ -3195,7 +3201,7 @@ document.addEventListener('keydown', (e) => {
 document.addEventListener('toggle', (e) => {
   if (!e.target.matches) return;
   if (e.target.matches('[data-how]')) ui.fireHow = e.target.open;
-  if (e.target.matches('[data-nhow]')) ui.nHow = e.target.open;
+
 }, true);
 document.addEventListener('change', (e) => {
   if (e.target.id === 'dailyDate') setDailyDate(e.target.value);
